@@ -20,6 +20,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { SmartBottomNav } from "@/components/SmartBottomNav";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/useAuth";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 interface Project {
   id: string;
@@ -36,11 +39,13 @@ interface Project {
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { faculties } = useFaculties();
   const [activeFaculty, setActiveFaculty] = useState<string>("all");
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [openSubmit, setOpenSubmit] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string>; title: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -61,15 +66,17 @@ export default function ProjectsPage() {
   }, [activeFaculty]);
 
   const openProject = async (p: Project) => {
-    const { data, error } = await supabase.storage
-      .from("project-files")
-      .createSignedUrl(p.file_path, 60 * 10);
-    if (error || !data?.signedUrl) {
-      toast.error("Sign in required to view this project");
-      navigate("/auth");
-      return;
+    try {
+      const source = await getAuthenticatedStorageSource("project-files", p.file_path);
+      setPreview({ ...source, title: p.title });
+    } catch {
+      if (!user) {
+        toast.error("Sign in required to view this project");
+        navigate("/auth");
+      } else {
+        toast.error("This project is no longer available");
+      }
     }
-    window.open(data.signedUrl, "_blank");
   };
 
   return (
@@ -182,6 +189,13 @@ export default function ProjectsPage() {
       </Drawer>
 
       <SmartBottomNav />
+      <PDFViewer
+        isOpen={!!preview}
+        onClose={() => setPreview(null)}
+        pdfUrl={preview?.url || ""}
+        pdfHeaders={preview?.headers}
+        fileName={preview?.title || "Project file"}
+      />
     </div>
   );
 }

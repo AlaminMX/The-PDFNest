@@ -37,6 +37,8 @@ interface LectureNote {
 
 import { PageHeader } from "@/components/PageHeader";
 import { LoadingState } from "@/components/LoadingState";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 export default function RepProfile() {
   const navigate = useNavigate();
@@ -422,7 +424,7 @@ export default function RepProfile() {
 
                       {/* Actions */}
                       <div className="flex gap-2 pt-1">
-                        <PreviewFileButton filePath={upload.file_path} />
+                        <PreviewFileButton filePath={upload.file_path} fileName={upload.original_file_name || upload.title} />
                         <Button
                           size="sm"
                           variant="outline"
@@ -522,20 +524,14 @@ export default function RepProfile() {
 }
 
 // ── Helper: preview a file from storage ──
-function PreviewFileButton({ filePath }: { filePath: string }) {
+function PreviewFileButton({ filePath, fileName }: { filePath: string; fileName: string }) {
   const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string> } | null>(null);
 
   const handlePreview = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.storage
-        .from("school_pdfs")
-        .createSignedUrl(filePath, 300);
-      if (data?.signedUrl) {
-        window.open(data.signedUrl, "_blank");
-      } else {
-        toast.error("Could not generate preview link");
-      }
+      setPreview(await getAuthenticatedStorageSource("school_pdfs", filePath));
     } catch {
       toast.error("Preview failed");
     } finally {
@@ -544,8 +540,17 @@ function PreviewFileButton({ filePath }: { filePath: string }) {
   };
 
   return (
-    <Button variant="outline" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
-      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
-    </Button>
+    <>
+      <Button variant="outline" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+      </Button>
+      <PDFViewer
+        isOpen={!!preview}
+        onClose={() => setPreview(null)}
+        pdfUrl={preview?.url || ""}
+        pdfHeaders={preview?.headers}
+        fileName={fileName}
+      />
+    </>
   );
 }

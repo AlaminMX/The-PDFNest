@@ -1,13 +1,14 @@
 import { AdminShell } from "@/components/AdminShell";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Check, X, FileText, ExternalLink } from "lucide-react";
+import { Check, X, FileText, ExternalLink } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { useAdminStatus } from "@/hooks/useAdminStatus";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 interface Row {
   id: string;
@@ -22,12 +23,12 @@ interface Row {
 }
 
 export default function AdminProjects() {
-  const navigate = useNavigate();
   const { isAdmin, loading: adminLoading } = useAdminStatus();
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("pending");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string>; title: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -65,9 +66,13 @@ export default function AdminProjects() {
     load();
   };
 
-  const openFile = async (path: string) => {
-    const { data } = await supabase.storage.from("project-files").createSignedUrl(path, 600);
-    if (data?.signedUrl) window.open(data.signedUrl, "_blank");
+  const openFile = async (path: string, title: string) => {
+    try {
+      const source = await getAuthenticatedStorageSource("project-files", path);
+      setPreview({ ...source, title });
+    } catch {
+      toast.error("Could not open project file");
+    }
   };
 
   if (adminLoading) return null;
@@ -116,7 +121,7 @@ export default function AdminProjects() {
                         </p>
                         {r.abstract && <p className="text-xs text-muted-foreground mt-1.5 line-clamp-3">{r.abstract}</p>}
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => openFile(r.file_path)} className="shrink-0">
+                      <Button variant="outline" size="sm" onClick={() => openFile(r.file_path, r.title)} className="shrink-0">
                         <ExternalLink className="w-3.5 h-3.5" />
                       </Button>
                     </div>
@@ -146,6 +151,13 @@ export default function AdminProjects() {
           </TabsContent>
         </Tabs>
       </div>
+      <PDFViewer
+        isOpen={!!preview}
+        onClose={() => setPreview(null)}
+        pdfUrl={preview?.url || ""}
+        pdfHeaders={preview?.headers}
+        fileName={preview?.title || "Project file"}
+      />
     </AdminShell>
   );
 }

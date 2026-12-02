@@ -152,15 +152,14 @@ Deno.serve(async (req) => {
             html: htmlTemplate,
           }),
         });
-        const resText = await res.text();
         if (res.ok) {
           sent++;
         } else {
-          console.error(`Failed to send to ${entry.email}: ${resText}`);
+          console.error("Waitlist email delivery failed", { status: res.status });
           failed++;
         }
-      } catch (emailErr) {
-        console.error(`Error sending to ${entry.email}:`, emailErr);
+      } catch {
+        console.error("Waitlist email delivery failed");
         failed++;
       }
     }

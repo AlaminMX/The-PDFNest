@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 type LectureNote = Tables<"lecture_notes">;
 
@@ -306,16 +307,11 @@ export function useLectureNotes(courseId?: string) {
     }
   };
 
-  const getSignedUrl = async (filePath: string) => {
+  const getAuthenticatedFileSource = async (filePath: string) => {
     try {
-      const { data, error } = await supabase.storage
-        .from("school_pdfs")
-        .createSignedUrl(filePath, 3600); // 1 hour expiry
-
-      if (error) throw error;
-      return data.signedUrl;
+      return await getAuthenticatedStorageSource("school_pdfs", filePath);
     } catch (err) {
-      console.error("Error getting signed URL:", err);
+      console.error("Error loading lecture note:", err);
       return null;
     }
   };
@@ -407,7 +403,7 @@ export function useLectureNotes(courseId?: string) {
     copyNote,
     convertToPdf,
     incrementViews,
-    getSignedUrl,
+    getAuthenticatedFileSource,
     deleteNote,
     renameNote,
     refresh: fetchNotes,

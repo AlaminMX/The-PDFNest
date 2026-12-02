@@ -24,7 +24,7 @@ export function useDownloadManager() {
     });
   }, []);
 
-  const downloadFile = useCallback(async (url: string, fileName: string): Promise<boolean> => {
+  const downloadFile = useCallback(async (url: string, fileName: string, headers?: Record<string, string>): Promise<boolean> => {
     const id = `${fileName}-${Date.now()}`;
     
     // Add to download queue
@@ -47,6 +47,7 @@ export function useDownloadManager() {
       let lastTime = Date.now();
 
       xhr.open("GET", url, true);
+      Object.entries(headers || {}).forEach(([name, value]) => xhr.setRequestHeader(name, value));
       xhr.responseType = "blob";
 
       xhr.onprogress = (event) => {
@@ -147,7 +148,7 @@ export function useDownloadManager() {
   }, []);
 
   const downloadMultiple = useCallback(async (
-    files: { url: string; fileName: string; onComplete?: () => void }[],
+    files: { url: string; fileName: string; headers?: Record<string, string>; onComplete?: () => void }[],
     concurrency: number = 3
   ): Promise<void> => {
     const queue = [...files];
@@ -157,7 +158,7 @@ export function useDownloadManager() {
       if (queue.length === 0) return;
       
       const file = queue.shift()!;
-      if (await downloadFile(file.url, file.fileName)) file.onComplete?.();
+      if (await downloadFile(file.url, file.fileName, file.headers)) file.onComplete?.();
       // Add delay between downloads to prevent browser blocking
       await new Promise(resolve => setTimeout(resolve, 500));
       await processNext();

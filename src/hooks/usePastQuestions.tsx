@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 export interface PastQuestion {
   id: string;
@@ -60,15 +61,11 @@ export function usePastQuestions(pqCourseId?: string) {
     } catch {}
   };
 
-  const getSignedUrl = async (filePath: string) => {
+  const getAuthenticatedFileSource = async (filePath: string) => {
     try {
-      const { data, error } = await supabase.storage
-        .from("school_pdfs")
-        .createSignedUrl(filePath, 3600);
-      if (error) throw error;
-      return data.signedUrl;
+      return await getAuthenticatedStorageSource("school_pdfs", filePath);
     } catch { return null; }
   };
 
-  return { questions, loading, incrementViews, getSignedUrl, refresh: () => {} };
+  return { questions, loading, incrementViews, getAuthenticatedFileSource, refresh: () => {} };
 }

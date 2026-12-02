@@ -75,3 +75,10 @@ export async function getThumbnailSignedUrl(path: string | null | undefined): Pr
   }
   return data.signedUrl;
 }
+
+export async function getThumbnailObjectUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return null;
+  const { data, error } = await supabase.storage.from("pdf-thumbnails").download(path);
+  if (error || !data) return null;
+  return URL.createObjectURL(data);
+}

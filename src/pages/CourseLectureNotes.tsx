@@ -55,6 +55,7 @@ import { CopyDocumentDialog } from "@/components/CopyDocumentDialog";
 import { useAdminStatus } from "@/hooks/useAdminStatus";
 import { useRepStatus } from "@/hooks/useRepStatus";
 import { Copy } from "lucide-react";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 function CourseLectureNotesContent() {
   const navigate = useNavigate();
@@ -81,7 +82,7 @@ function CourseLectureNotesContent() {
   const currentDept = departments.find(d => d.slug === deptSlug);
   const { courses, loading: coursesLoading } = useCourses(currentDept?.id, levelNum, semester);
   const currentCourse = courses.find(c => c.code === courseCode);
-  const { notes, loading: notesLoading, error: notesError, incrementViews, getSignedUrl, deleteNote, renameNote, refresh: refreshNotes } = useLectureNotes(currentCourse?.id);
+  const { notes, loading: notesLoading, error: notesError, incrementViews, getAuthenticatedFileSource, deleteNote, renameNote, refresh: refreshNotes } = useLectureNotes(currentCourse?.id);
 
   // Search state
   const [searchQuery, setSearchQuery] = useState("");
@@ -107,6 +108,7 @@ function CourseLectureNotesContent() {
   // PDF Viewer state
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [viewerPdfUrl, setViewerPdfUrl] = useState<string>("");
+  const [viewerPdfHeaders, setViewerPdfHeaders] = useState<Record<string, string>>({});
 
   // Copy dialog state
   const { isAdmin } = useAdminStatus();
@@ -146,10 +148,11 @@ function CourseLectureNotesContent() {
   const handleView = async (noteId: string, filePath: string, title: string, fileSize?: number) => {
     try {
       await incrementViews(noteId);
-      const url = await getSignedUrl(filePath);
-      if (url) {
+      const source = await getAuthenticatedFileSource(filePath);
+      if (source) {
         setSelectedNote({ id: noteId, title, filePath, fileSize });
-        setViewerPdfUrl(url);
+        setViewerPdfUrl(source.url);
+        setViewerPdfHeaders(source.headers);
         setPdfViewerOpen(true);
       } else {
         toast.error("Failed to load PDF");
@@ -162,9 +165,9 @@ function CourseLectureNotesContent() {
   const handleDownload = (filePath: string, title: string) => {
     requireAuth(async () => {
       try {
-        const url = await getSignedUrl(filePath);
-        if (url) {
-          if (await downloadFile(url, `${title}.pdf`)) {
+        const source = await getAuthenticatedFileSource(filePath);
+        if (source) {
+          if (await downloadFile(source.url, `${title}.pdf`, source.headers)) {
             void logActivity("download_pdf", { title, courseCode });
           }
         } else {
@@ -183,22 +186,26 @@ function CourseLectureNotesContent() {
     
     toast.info(`Starting download of ${selectedList.length} files...`);
     
-    const filesToDownload: { url: string; fileName: string; onComplete: () => void }[] = [];
-    
-    for (const note of selectedList) {
-      const url = await getSignedUrl(note.file_path);
-      if (url) {
-        filesToDownload.push({
-          url,
-          fileName: `${note.title}.pdf`,
-          onComplete: () => { void logActivity("download_pdf", { title: note.title, courseCode }); },
-        });
+    const filesToDownload: { url: string; headers: Record<string, string>; fileName: string; onComplete: () => void }[] = [];
+    try {
+      for (const note of selectedList) {
+        const source = await getAuthenticatedFileSource(note.file_path);
+        if (source) {
+          filesToDownload.push({
+            url: source.url,
+            headers: source.headers,
+            fileName: `${note.title}.pdf`,
+            onComplete: () => { void logActivity("download_pdf", { title: note.title, courseCode }); },
+          });
+        }
       }
-    }
-    
-    if (filesToDownload.length > 0) {
-      await downloadMultiple(filesToDownload, 3);
-      setSelectedNotes(new Set());
+
+      if (filesToDownload.length > 0) {
+        await downloadMultiple(filesToDownload, 3);
+        setSelectedNotes(new Set());
+      }
+    } catch {
+      toast.error("Failed to download selected materials");
     }
     });
   };
@@ -751,8 +758,9 @@ function CourseLectureNotesContent() {
 
       <PDFViewer
         isOpen={pdfViewerOpen}
-        onClose={() => setPdfViewerOpen(false)}
+        onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }}
         pdfUrl={viewerPdfUrl}
+        pdfHeaders={viewerPdfHeaders}
         fileName={selectedNote?.title || ""}
         fileSize={selectedNote?.fileSize}
         courseCode={courseCode}

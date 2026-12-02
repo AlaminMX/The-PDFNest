@@ -33,7 +33,8 @@ import { PDFViewer } from "@/components/PDFViewer";
 import { useAdminStatus } from "@/hooks/useAdminStatus";
 import { useDepartmentBySlug } from "@/hooks/useDepartmentBySlug";
 import { supabase } from "@/integrations/supabase/client";
-import { getThumbnailSignedUrl, uploadStandaloneThumbnail } from "@/lib/pdfThumbnails";
+import { getThumbnailObjectUrl, uploadStandaloneThumbnail } from "@/lib/pdfThumbnails";
+import { getAuthenticatedStorageSource, revokeStorageObjectUrl } from "@/lib/privateStoragePreview";
 
 
 type SectionSlug = "books" | "journals";
@@ -78,7 +79,7 @@ export default function StandaloneDocuments() {
   const [uploadQueue, setUploadQueue] = useState<UploadItem[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [viewer, setViewer] = useState<{ url: string; title: string; size: number; id: string; filePath: string; thumbnailPath: string | null } | null>(null);
+  const [viewer, setViewer] = useState<{ url: string; headers: Record<string, string>; title: string; size: number; id: string; filePath: string; thumbnailPath: string | null } | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<StandaloneDocument | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -113,7 +114,7 @@ export default function StandaloneDocuments() {
       const rowsWithThumbnails = await Promise.all(
         rows.map(async (document) => ({
           ...document,
-          thumbnail_url: await getThumbnailSignedUrl(document.thumbnail_path),
+          thumbnail_url: await getThumbnailObjectUrl(document.thumbnail_path),
         })),
       );
       setDocuments(rowsWithThumbnails);
@@ -124,6 +125,11 @@ export default function StandaloneDocuments() {
   useEffect(() => {
     void loadDocuments();
   }, [loadDocuments]);
+
+  useEffect(() => {
+    const thumbnailUrls = documents.map((document) => document.thumbnail_url);
+    return () => thumbnailUrls.forEach(revokeStorageObjectUrl);
+  }, [documents]);
 
   const addFiles = (files: File[]) => {
     const pdfs = files.filter((file) => {
@@ -241,31 +247,28 @@ export default function StandaloneDocuments() {
   };
 
   const openDocument = async (document: StandaloneDocument) => {
-    const { data, error } = await supabase.storage.from("school_pdfs").createSignedUrl(document.file_path, 3600);
-    if (error || !data?.signedUrl) {
+    try {
+      const source = await getAuthenticatedStorageSource("school_pdfs", document.file_path);
+      setViewer({
+        ...source,
+        title: document.title,
+        size: document.file_size,
+        id: document.id,
+        filePath: document.file_path,
+        thumbnailPath: document.thumbnail_path,
+      });
+    } catch {
       toast.error("Could not open document");
-      return;
     }
-    setViewer({
-      url: data.signedUrl,
-      title: document.title,
-      size: document.file_size,
-      id: document.id,
-      filePath: document.file_path,
-      thumbnailPath: document.thumbnail_path,
-    });
   };
 
   const downloadDocument = async (document: StandaloneDocument) => {
     setDownloadingId(document.id);
     try {
-      const { data, error } = await supabase.storage.from("school_pdfs").createSignedUrl(document.file_path, 3600);
-      if (error || !data?.signedUrl) throw new Error("Could not prepare download");
-      const response = await fetch(data.signedUrl);
-      if (!response.ok) throw new Error("Download failed");
-      const blob = await response.blob();
-      if (!blob.size) throw new Error("Empty download");
-      const url = URL.createObjectURL(blob);
+      const { data, error } = await supabase.storage.from("school_pdfs").download(document.file_path);
+      if (error || !data) throw error || new Error("Could not prepare download");
+      if (!data.size) throw new Error("Empty download");
+      const url = URL.createObjectURL(data);
       const fileName = document.title.toLowerCase().endsWith(".pdf") ? document.title : `${document.title}.pdf`;
       const a = window.document.createElement("a");
       a.href = url;
@@ -548,6 +551,7 @@ export default function StandaloneDocuments() {
         isOpen={!!viewer}
         onClose={() => setViewer(null)}
         pdfUrl={viewer?.url || ""}
+        pdfHeaders={viewer?.headers}
         fileName={viewer?.title || ""}
         fileSize={viewer?.size}
         fileId={viewer?.id}

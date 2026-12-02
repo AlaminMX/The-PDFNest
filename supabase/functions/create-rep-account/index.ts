@@ -122,8 +122,6 @@ Deno.serve(async (req) => {
     const crossDept = !!allowCrossDepartment;
     const crossFac = !!allowCrossFaculty;
 
-    console.log(`Creating rep account for: ${email}`);
-
     // Create the user with admin API
     const { data: newUser, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,

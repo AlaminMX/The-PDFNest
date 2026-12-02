@@ -23,7 +23,8 @@ import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { StudentActivity } from "@/components/StudentActivity";
-import { PDFPreviewModal } from "@/components/PDFPreviewModal";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 interface PDFFile {
   id: string;
@@ -78,7 +79,8 @@ export default function AdminUserDetail() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"date" | "name" | "size">("date");
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [previewPdf, setPreviewPdf] = useState<{ url: string; name: string } | null>(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState<string | null>(null);
+  const [previewPdf, setPreviewPdf] = useState<{ url: string; headers: Record<string, string>; name: string } | null>(null);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [showDeleteAccountDialog, setShowDeleteAccountDialog] = useState(false);
 
@@ -205,6 +207,18 @@ export default function AdminUserDetail() {
       toast.error(error.message || "Failed to download file", { id: toastId });
     } finally {
       setDownloadingId(null);
+    }
+  };
+
+  const handlePreview = async (pdf: PDFFile) => {
+    setPreviewLoadingId(pdf.id);
+    try {
+      const source = await getAuthenticatedStorageSource("pdfs", pdf.storage_path);
+      setPreviewPdf({ ...source, name: pdf.name });
+    } catch {
+      toast.error("Failed to open PDF preview");
+    } finally {
+      setPreviewLoadingId(null);
     }
   };
 
@@ -454,14 +468,11 @@ export default function AdminUserDetail() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={async () => {
-                                const { data } = await supabase.storage.from("pdfs").createSignedUrl(pdf.storage_path, 3600);
-                                if (data?.signedUrl) setPreviewPdf({ url: data.signedUrl, name: pdf.name });
-                                else toast.error("Failed to generate preview URL");
-                              }}
+                              onClick={() => void handlePreview(pdf)}
+                              disabled={previewLoadingId === pdf.id}
                               title="Preview"
                             >
-                              <Eye className="h-4 w-4" />
+                              {previewLoadingId === pdf.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
                             </Button>
                             <Button
                               variant="ghost"
@@ -500,10 +511,11 @@ export default function AdminUserDetail() {
       </div>
 
       {previewPdf && (
-        <PDFPreviewModal
+        <PDFViewer
           isOpen={!!previewPdf}
           onClose={() => setPreviewPdf(null)}
           pdfUrl={previewPdf.url}
+          pdfHeaders={previewPdf.headers}
           fileName={previewPdf.name}
         />
       )}

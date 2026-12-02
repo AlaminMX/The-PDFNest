@@ -8,6 +8,27 @@
       "when": 1796200494022,
       "tag": "0000_tighten_selected_public_access_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796254889432,
+      "tag": "0001_fix_selected_security_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796254938069,
+      "tag": "0002_allow_cleanup_of_retired_approved_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796255112897,
+      "tag": "0003_protect_profile_storage_counter",
+      "breakpoints": true
     }
   ]
 }

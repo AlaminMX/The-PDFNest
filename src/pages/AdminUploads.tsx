@@ -23,6 +23,8 @@ import {
   FileText, Filter, Building2, Inbox, ScrollText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
 type StatusFilter = "pending" | "approved" | "rejected" | "all";
 
@@ -34,29 +36,34 @@ function formatBytes(bytes: number): string {
   return (bytes / Math.pow(k, i)).toFixed(1) + " " + sizes[i];
 }
 
-function PreviewButton({ filePath }: { filePath: string }) {
-  const [url, setUrl] = useState<string | null>(null);
+function PreviewButton({ filePath, fileName }: { filePath: string; fileName: string }) {
   const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string> } | null>(null);
 
   const handlePreview = async () => {
-    if (url) { window.open(url, "_blank"); return; }
     setLoading(true);
-    const { data } = await supabase.storage
-      .from("school_pdfs")
-      .createSignedUrl(filePath, 300);
-    setLoading(false);
-    if (data?.signedUrl) {
-      setUrl(data.signedUrl);
-      window.open(data.signedUrl, "_blank");
-    } else {
-      toast.error("Could not generate preview link");
+    try {
+      setPreview(await getAuthenticatedStorageSource("school_pdfs", filePath));
+    } catch {
+      toast.error("Could not open preview");
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <Button variant="ghost" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
-      {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
-    </Button>
+    <>
+      <Button variant="ghost" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
+      </Button>
+      <PDFViewer
+        isOpen={!!preview}
+        onClose={() => setPreview(null)}
+        pdfUrl={preview?.url || ""}
+        pdfHeaders={preview?.headers}
+        fileName={fileName}
+      />
+    </>
   );
 }
 
@@ -367,7 +374,7 @@ export default function AdminUploads() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-1">
-                          <PreviewButton filePath={upload.file_path} />
+                          <PreviewButton filePath={upload.file_path} fileName={upload.original_file_name || upload.title} />
                           {upload.status === "pending" && (
                             <>
                               <Button

@@ -1,5 +1,5 @@
-# Security findings
+# Selected security findings
 
-- [ ] Confirm whether shared published files should be owner/admin-only.
-- [ ] Tighten the selected storage rules according to that choice.
-- [ ] Mark only those three findings resolved and verify the resulting access rules.
+- [x] Fix the 25 selected application and database findings without changing unrelated findings.
+- [ ] Get the access decision before changing the three shared-storage policies.
+- [x] Mark verified selected findings as fixed and report anything blocked.

@@ -30,6 +30,7 @@ interface PDFViewerProps {
   isOpen: boolean;
   onClose: () => void;
   pdfUrl: string;
+  pdfHeaders?: Record<string, string>;
   fileName: string;
   fileSize?: number;
   fileId?: string;
@@ -39,7 +40,7 @@ interface PDFViewerProps {
   isDeleting?: boolean;
 }
 
-export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId, courseCode, onDelete, canDelete, isDeleting }: PDFViewerProps) {
+export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileSize, fileId, courseCode, onDelete, canDelete, isDeleting }: PDFViewerProps) {
   const [pdfDoc, setPdfDoc] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -96,6 +97,7 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
           }
           source = {
             url: pdfUrl,
+            httpHeaders: pdfHeaders,
             rangeChunkSize: 32768,
             disableAutoFetch: true,
             disableStream: false,
@@ -141,7 +143,7 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
       }
       void loadingTask?.destroy().catch(console.error);
     };
-  }, [isOpen, pdfUrl, fileId, fileName, courseCode, retryKey]);
+  }, [isOpen, pdfUrl, pdfHeaders, fileId, fileName, courseCode, retryKey]);
 
   // Render current page - use 1x DPI on first render for speed, then re-render at full quality
   const renderPage = useCallback(async (pageNum: number) => {
@@ -261,7 +263,7 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
 
   const handleDownload = async () => {
     try {
-      const response = await fetch(pdfUrl);
+      const response = await fetch(pdfUrl, { headers: pdfHeaders });
       if (!response.ok) throw new Error("Download unavailable");
       const blob = await response.blob();
       if (!blob.size) throw new Error("Empty download");
@@ -280,7 +282,13 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
     }
   };
 
-  const handleOpenExternal = () => window.open(pdfUrl, "_blank");
+  const handleOpenExternal = () => {
+    if (pdfHeaders) {
+      toast.error("This private file can only be opened in the secure viewer.");
+      return;
+    }
+    window.open(pdfUrl, "_blank");
+  };
 
   const handleRetry = () => {
     setError(null);
@@ -317,9 +325,11 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
             <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hidden sm:inline-flex" onClick={handleFullscreen} title="Fullscreen">
               {document.fullscreenElement ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
             </Button>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hidden md:inline-flex" onClick={handleOpenExternal} title="Open in new tab">
-              <ExternalLink className="h-4 w-4" />
-            </Button>
+            {!pdfHeaders && (
+              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 hidden md:inline-flex" onClick={handleOpenExternal} title="Open in new tab">
+                <ExternalLink className="h-4 w-4" />
+              </Button>
+            )}
             <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0" onClick={handleDownload} title="Download">
               <Download className="h-4 w-4" />
             </Button>
@@ -369,10 +379,12 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, fileName, fileSize, fileId,
                   <RotateCw className="h-4 w-4 mr-2" />
                   Retry
                 </Button>
-                <Button variant="secondary" onClick={handleOpenExternal}>
-                  <ExternalLink className="h-4 w-4 mr-2" />
-                  Open in Browser
-                </Button>
+                {!pdfHeaders && (
+                  <Button variant="secondary" onClick={handleOpenExternal}>
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    Open in Browser
+                  </Button>
+                )}
               </div>
             </div>
           ) : (

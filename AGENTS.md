@@ -1,0 +1,1 @@
+Use direct authenticated storage requests with session headers for private previews; signed links remain usable after access changes.

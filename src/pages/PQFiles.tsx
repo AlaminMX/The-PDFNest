@@ -23,13 +23,14 @@ export default function PQFiles() {
   const levelNum = parseInt(level || "100", 10);
   const { courses, loading: coursesLoading } = usePQCourses(levelNum, semester);
   const currentCourse = courses.find(c => c.code === courseCode);
-  const { questions, loading: filesLoading, incrementViews, getSignedUrl } = usePastQuestions(currentCourse?.id);
+  const { questions, loading: filesLoading, incrementViews, getAuthenticatedFileSource } = usePastQuestions(currentCourse?.id);
   const { downloadFile } = useDownloadManager();
   const { user } = useAuth();
 
   const [guestOpen, setGuestOpen] = useState(false);
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [viewerPdfUrl, setViewerPdfUrl] = useState("");
+  const [viewerPdfHeaders, setViewerPdfHeaders] = useState<Record<string, string>>({});
   const [selectedTitle, setSelectedTitle] = useState("");
 
   const loading = coursesLoading || filesLoading;
@@ -42,10 +43,11 @@ export default function PQFiles() {
   const handleView = async (qId: string, filePath: string, title: string) => {
     try {
       await incrementViews(qId);
-      const url = await getSignedUrl(filePath);
-      if (url) {
+      const source = await getAuthenticatedFileSource(filePath);
+      if (source) {
         setSelectedTitle(title);
-        setViewerPdfUrl(url);
+        setViewerPdfUrl(source.url);
+        setViewerPdfHeaders(source.headers);
         setPdfViewerOpen(true);
       }
       else toast.error("Failed to load PDF");
@@ -54,12 +56,12 @@ export default function PQFiles() {
 
   const handleDownload = (filePath: string, title: string) => {
     requireAuth(async () => {
-      const url = await getSignedUrl(filePath);
-      if (!url) {
+      const source = await getAuthenticatedFileSource(filePath);
+      if (!source) {
         toast.error("Failed to download");
         return;
       }
-      if (await downloadFile(url, `${title}.pdf`)) {
+      if (await downloadFile(source.url, `${title}.pdf`, source.headers)) {
         void logActivity("download_pdf", { title, courseCode });
       }
     });
@@ -173,7 +175,7 @@ export default function PQFiles() {
       </main>
 
       <GuestAuthPrompt open={guestOpen} action="download past questions" onClose={() => setGuestOpen(false)} />
-      <PDFViewer isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} fileName={selectedTitle} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); }} />
+      <PDFViewer isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} pdfHeaders={viewerPdfHeaders} fileName={selectedTitle} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }} />
       <SmartBottomNav />
     </div>
   );
