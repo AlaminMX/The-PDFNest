@@ -14,19 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      catalog_contributions: {
-        Row: {
-          department_id: string | null
-          faculty_id: string | null
-          department_name: string | null
-          level: number
-          semester: string
-          courses: Json
-        }
-        Insert: Database["public"]["Tables"]["catalog_contributions"]["Row"]
-        Update: never
-        Relationships: []
-      }
       admin_banners: {
         Row: {
           banner_type: string
@@ -45,6 +32,7 @@ export type Database = {
           title: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           banner_type: string
           created_at?: string | null
@@ -87,6 +75,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
@@ -99,6 +88,67 @@ export type Database = {
         }
         Relationships: []
       }
+      catalog_contributions: {
+        Row: {
+          courses: NonNullable<Json>
+          created_at: string
+          department_id: string | null
+          department_name: string | null
+          faculty_id: string | null
+          id: string
+          level: number
+          reviewed_at: string | null
+          reviewed_by: string | null
+          semester: string
+          status: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          courses: NonNullable<Json>
+          created_at?: string
+          department_id?: string | null
+          department_name?: string | null
+          faculty_id?: string | null
+          id?: string
+          level: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          semester: string
+          status?: string
+          user_id?: string | null
+        }
+        Update: {
+          courses?: NonNullable<Json>
+          created_at?: string
+          department_id?: string | null
+          department_name?: string | null
+          faculty_id?: string | null
+          id?: string
+          level?: number
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          semester?: string
+          status?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_contributions_department_id_fkey"
+            columns: ["department_id"]
+            isOneToOne: false
+            referencedRelation: "departments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_contributions_faculty_id_fkey"
+            columns: ["faculty_id"]
+            isOneToOne: false
+            referencedRelation: "faculties"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           color: string
@@ -107,6 +157,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color: string
           created_at?: string | null
@@ -168,6 +219,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           course_id?: string | null
           created_at?: string | null
@@ -264,6 +316,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           badge_type: string
           earned_at?: string | null
@@ -288,6 +341,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           approved_count?: number
           id?: string
@@ -318,6 +372,7 @@ export type Database = {
           start_time: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string
@@ -366,6 +421,7 @@ export type Database = {
           status: string
           suggested_by: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string | null
@@ -407,6 +463,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           display_order?: number | null
@@ -437,6 +494,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           allowed_levels?: number[] | null
           background_image_url?: string | null
@@ -497,6 +555,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           background_image_url?: string | null
           background_overlay_opacity?: number
@@ -543,6 +602,7 @@ export type Database = {
           user_id: string
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           abstract?: string | null
           author_name: string
@@ -612,6 +672,7 @@ export type Database = {
           uploaded_by_display: string
           views: number | null
         }
+        ComputedFields: never
         Insert: {
           course_id: string
           created_at?: string | null
@@ -690,6 +751,7 @@ export type Database = {
           uploaded_by_display: string
           views: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           file_path: string
@@ -736,21 +798,22 @@ export type Database = {
       pdf_conversations: {
         Row: {
           id: string
-          messages: Json
+          messages: NonNullable<Json>
           pdf_file_id: string
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
-          messages?: Json
+          messages?: NonNullable<Json>
           pdf_file_id: string
           updated_at?: string | null
           user_id: string
         }
         Update: {
           id?: string
-          messages?: Json
+          messages?: NonNullable<Json>
           pdf_file_id?: string
           updated_at?: string | null
           user_id?: string
@@ -799,6 +862,7 @@ export type Database = {
           thumbnail_url: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           created_at?: string | null
@@ -862,6 +926,7 @@ export type Database = {
           summary: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -917,6 +982,7 @@ export type Database = {
           name: string
           semester: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           color?: string | null
@@ -967,6 +1033,7 @@ export type Database = {
           total_storage_used: number | null
           usage_reason: string | null
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           avatar_url?: string | null
@@ -1062,6 +1129,7 @@ export type Database = {
           updated_at: string
           uploaded_by: string | null
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -1098,21 +1166,22 @@ export type Database = {
       }
       study_guides: {
         Row: {
-          content: Json
+          content: NonNullable<Json>
           created_at: string | null
           id: string
           pdf_file_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          content: Json
+          content: NonNullable<Json>
           created_at?: string | null
           id?: string
           pdf_file_id: string
           user_id: string
         }
         Update: {
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string | null
           id?: string
           pdf_file_id?: string
@@ -1159,6 +1228,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           activity_type: string
           created_at?: string | null
@@ -1191,6 +1261,7 @@ export type Database = {
           title: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           department_id?: string | null
@@ -1230,6 +1301,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1246,7 +1318,7 @@ export type Database = {
       }
       user_sessions: {
         Row: {
-          activities: Json
+          activities: NonNullable<Json>
           activity_summary: Json | null
           created_at: string | null
           duration_seconds: number | null
@@ -1257,8 +1329,9 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          activities?: Json
+          activities?: NonNullable<Json>
           activity_summary?: Json | null
           created_at?: string | null
           duration_seconds?: number | null
@@ -1270,7 +1343,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          activities?: Json
+          activities?: NonNullable<Json>
           activity_summary?: Json | null
           created_at?: string | null
           duration_seconds?: number | null
@@ -1296,6 +1369,7 @@ export type Database = {
           total_points: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "profiles_department_id_fkey"
@@ -1326,6 +1400,7 @@ export type Database = {
           suggested_by: string | null
           tutorial_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "courses_department_id_fkey"
@@ -1346,6 +1421,7 @@ export type Database = {
           monthly_uploads: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "profiles_department_id_fkey"
@@ -1367,6 +1443,7 @@ export type Database = {
           question_count: number | null
           semester: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       public_rep_profiles: {
@@ -1378,6 +1455,7 @@ export type Database = {
           id: string | null
           is_insider: boolean | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string | null
@@ -1406,37 +1484,6 @@ export type Database = {
       }
     }
     Functions: {
-      pending_catalog_contributions: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          id: string
-          department_id: string | null
-          faculty_id: string | null
-          department_name: string | null
-          level: number
-          semester: string
-          courses: Json
-          created_at: string
-          submitter_name: string | null
-          submitter_department: string | null
-        }[]
-      }
-      review_catalog_contribution: {
-        Args: { request_id: string; approve: boolean }
-        Returns: undefined
-      }
-      admin_merge_pending_course: {
-        Args: { _source_id: string; _target_id: string }
-        Returns: undefined
-      }
-      admin_set_faculty_order: {
-        Args: { _ordered_ids: string[] }
-        Returns: undefined
-      }
-      admin_set_department_order: {
-        Args: { _ordered_ids: string[] }
-        Returns: undefined
-      }
       admin_delete_course: {
         Args: { _course_id: string }
         Returns: {
@@ -1447,12 +1494,34 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      admin_merge_pending_course: {
+        Args: { _source_id: string; _target_id: string }
+        Returns: undefined
+      }
+      admin_set_department_order: {
+        Args: { _ordered_ids: string[] }
+        Returns: undefined
+      }
+      admin_set_faculty_order: {
+        Args: { _ordered_ids: string[] }
+        Returns: undefined
+      }
       approve_community_upload: {
-        Args: { p_note?: string; p_reviewer_id: string; p_upload_id: string }
+        Args: {
+          p_note?: string
+          p_reviewer_id: string
+          p_title?: string
+          p_upload_id: string
+        }
         Returns: undefined
       }
       approve_pq_upload: {
-        Args: { p_note?: string; p_reviewer_id: string; p_upload_id: string }
+        Args: {
+          p_note?: string
+          p_reviewer_id: string
+          p_title?: string
+          p_upload_id: string
+        }
         Returns: undefined
       }
       check_duplicate_upload: {
@@ -1469,6 +1538,10 @@ export type Database = {
           status: string
           title: string
         }[]
+      }
+      cleanup_orphaned_lecture_note_file: {
+        Args: { _file_path: string }
+        Returns: boolean
       }
       ensure_course: {
         Args: {
@@ -1495,7 +1568,7 @@ export type Database = {
         }[]
       }
       get_tile_upload_bucket_config: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           allowed_mime_types: string[]
           bucket_exists: boolean
@@ -1538,7 +1611,25 @@ export type Database = {
         }
         Returns: undefined
       }
-      purge_old_session_data: { Args: never; Returns: undefined }
+      pending_catalog_contributions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          courses: Json
+          created_at: string
+          department_id: string
+          department_name: string
+          faculty_id: string
+          id: string
+          level: number
+          semester: string
+          submitter_department: string
+          submitter_name: string
+        }[]
+      }
+      purge_old_session_data: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       record_failed_login_attempt: {
         Args: {
           p_context?: Json
@@ -1551,6 +1642,10 @@ export type Database = {
       }
       reject_community_upload: {
         Args: { p_note?: string; p_reviewer_id: string; p_upload_id: string }
+        Returns: undefined
+      }
+      reorder_departments: {
+        Args: { _ordered_ids: string[] }
         Returns: undefined
       }
       rep_copy_lecture_note: {
@@ -1581,6 +1676,10 @@ export type Database = {
         }
         Returns: string
       }
+      review_catalog_contribution: {
+        Args: { approve: boolean; request_id: string }
+        Returns: undefined
+      }
       update_user_storage: {
         Args: { p_size_delta: number; p_user_id: string }
         Returns: undefined
@@ -1603,12 +1702,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1632,11 +1731,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1657,11 +1756,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1682,11 +1781,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1699,11 +1798,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
