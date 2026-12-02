@@ -25,6 +25,7 @@ export interface CommunityUpload {
   created_at: string | null;
   // Enriched fields
   uploader_name?: string;
+  uploader_department?: string;
   department_name?: string;
   course_code?: string;
   course_name?: string;
@@ -77,19 +78,21 @@ export function useCommunityUploads({
 
       // Batch-fetch uploader display names
       const userIds = [...new Set(rows.map(r => r.user_id))];
-      let nameMap: Record<string, string> = {};
+      const nameMap: Record<string, string> = {};
+      const uploaderDepartments: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase
           .from("profiles")
-          .select("id, display_name, nickname")
+          .select("id, display_name, nickname, department_id")
           .in("id", userIds);
         (profiles || []).forEach((p: any) => {
           nameMap[p.id] = p.display_name || p.nickname || "Unknown";
+          if (p.department_id) uploaderDepartments[p.id] = p.department_id;
         });
       }
 
       // Batch-fetch department names
-      const deptIds = [...new Set(rows.map(r => r.department_id).filter(Boolean))] as string[];
+      const deptIds = [...new Set([...rows.map(r => r.department_id), ...Object.values(uploaderDepartments)].filter(Boolean))] as string[];
       let deptMap: Record<string, string> = {};
       if (deptIds.length > 0) {
         const { data: depts } = await supabase
@@ -119,6 +122,7 @@ export function useCommunityUploads({
       setUploads(rows.map(row => ({
         ...row,
         uploader_name:   nameMap[row.user_id] || "Unknown",
+        uploader_department: deptMap[uploaderDepartments[row.user_id]],
         department_name: row.pq_course_id ? "Past Questions" : ((row.department_id && deptMap[row.department_id]) || "Unknown"),
         course_code:     row.pq_course_id
           ? (pqCourseMap[row.pq_course_id]?.code || "")

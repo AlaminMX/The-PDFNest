@@ -1,3 +1,4 @@
+import { CatalogContributionForm } from "@/components/CatalogContributions";
 import { logActivity } from "@/lib/activityLogger";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -813,6 +814,7 @@ function CommunityUploadContent() {
       <PageHeader title="Contribute Material" showBack />
 
       <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
+        <CatalogContributionForm />
         {/* Step progress */}
         <div className="flex items-center gap-1">
           {STEPS.map((step, idx) => (
