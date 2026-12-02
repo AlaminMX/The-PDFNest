@@ -234,7 +234,11 @@ export default function Auth() {
         toast.success("Account created! Check your email to verify.");
       }
     } catch (error: any) {
-      toast.error(error.message || "Sign-up failed. Please try again.");
+      if (error.status === 429) {
+        toast.error("Too many sign-up attempts. Wait a few minutes and try again.");
+      } else {
+        toast.error(error.message || "Sign-up failed. Please try again.");
+      }
     } finally {
       setLoading(false);
     }

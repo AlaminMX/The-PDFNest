@@ -14,6 +14,19 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_contributions: {
+        Row: {
+          department_id: string | null
+          faculty_id: string | null
+          department_name: string | null
+          level: number
+          semester: string
+          courses: Json
+        }
+        Insert: Database["public"]["Tables"]["catalog_contributions"]["Row"]
+        Update: never
+        Relationships: []
+      }
       admin_banners: {
         Row: {
           banner_type: string
@@ -1393,6 +1406,25 @@ export type Database = {
       }
     }
     Functions: {
+      pending_catalog_contributions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          department_id: string | null
+          faculty_id: string | null
+          department_name: string | null
+          level: number
+          semester: string
+          courses: Json
+          created_at: string
+          submitter_name: string | null
+          submitter_department: string | null
+        }[]
+      }
+      review_catalog_contribution: {
+        Args: { request_id: string; approve: boolean }
+        Returns: undefined
+      }
       admin_merge_pending_course: {
         Args: { _source_id: string; _target_id: string }
         Returns: undefined

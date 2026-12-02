@@ -1,3 +1,4 @@
+import { CatalogContributionReview } from "@/components/CatalogContributions";
 import { AdminShell } from "@/components/AdminShell";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -256,11 +257,12 @@ export default function AdminUploads() {
   return (
     <AdminShell
       title="Community Uploads"
-      subtitle="Review and moderate user-submitted materials"
+      subtitle="Review materials, departments, and courses"
       icon={<Inbox className="h-5 w-5 text-primary" />}
       actions={pendingCount > 0 ? <Badge variant="destructive">{pendingCount} pending</Badge> : undefined}
     >
       <div className="p-4 md:p-6 space-y-5 max-w-6xl mx-auto">
+        <CatalogContributionReview />
         {/* Status tabs */}
         <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
           <TabsList>
@@ -333,7 +335,8 @@ export default function AdminUploads() {
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm leading-tight line-clamp-1">{upload.title}</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">{upload.uploader_name}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{upload.uploader_name} · {upload.uploader_department || "Department unavailable"}</p>
+                          <p className="text-xs text-muted-foreground md:hidden">{upload.created_at ? format(new Date(upload.created_at), "PP p") : "Date unavailable"}</p>
                           {upload.review_note && (
                             <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">
                               Note: {upload.review_note}
@@ -356,8 +359,8 @@ export default function AdminUploads() {
                       <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
                         {formatBytes(upload.file_size)}
                       </TableCell>
-                      <TableCell className="hidden lg:table-cell text-sm text-muted-foreground">
-                        {upload.created_at ? format(new Date(upload.created_at), "MMM d, yyyy") : "—"}
+                      <TableCell className="hidden md:table-cell text-sm text-muted-foreground">
+                        {upload.created_at ? format(new Date(upload.created_at), "PP p") : "—"}
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={upload.status} />
