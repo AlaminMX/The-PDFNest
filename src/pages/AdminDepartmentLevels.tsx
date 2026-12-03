@@ -13,6 +13,7 @@ import { AdminShell } from "@/components/AdminShell";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { motion, AnimatePresence } from "framer-motion";
+import { AdminBulkCoursesDialog } from "@/components/AdminBulkCoursesDialog";
 import { CreateCourseModal } from "@/components/CreateCourseModal";
 import { getDepartmentLevels } from "@/lib/departmentLevels";
 
@@ -57,6 +58,7 @@ export default function AdminDepartmentLevels() {
   const [mergeSource, setMergeSource] = useState<CourseEntry | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState("");
   const [showQuickCreate, setShowQuickCreate] = useState(false);
+  const [showBulkCreate, setShowBulkCreate] = useState(false);
 
   useEffect(() => {
     if (!adminLoading && !isAdmin) {
@@ -225,12 +227,32 @@ export default function AdminDepartmentLevels() {
       icon={<GraduationCap className="w-5 h-5 text-primary" />}
     >
       <div className="container mx-auto px-4 py-6 max-w-3xl space-y-3 pb-16">
-        <div className="flex justify-end">
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" disabled={!deptId || !deptName || loading} onClick={() => setShowBulkCreate(true)}>
+            Bulk add courses
+          </Button>
           <Button size="sm" onClick={() => setShowQuickCreate(true)} className="gap-1.5">
             <Sparkles className="w-3.5 h-3.5" />
             Quick add course
           </Button>
         </div>
+        {showBulkCreate && deptId && (
+          <AdminBulkCoursesDialog
+            departmentId={deptId}
+            departmentName={deptName}
+            levels={ALL_LEVELS}
+            existingCodes={groups.flatMap((group) => group.courses.map((course) => course.code))}
+            onClose={() => setShowBulkCreate(false)}
+            onCreated={(level) => {
+              setDeletedLevels((previous) => {
+                const next = new Set(previous);
+                next.delete(level);
+                return next;
+              });
+              void fetchData();
+            }}
+          />
+        )}
         {loading ? (
           <div className="flex justify-center py-16"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
         ) : (
