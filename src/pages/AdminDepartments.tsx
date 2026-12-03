@@ -1,3 +1,4 @@
+import { getTileImageSize } from "@/lib/tileImageFraming";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -541,11 +542,11 @@ export default function AdminDepartments() {
                 Live Preview
               </Label>
               <div
-                className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center"
+                className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center bg-no-repeat"
                 style={{
                   background: newDept.background_image_url ? undefined : createPreviewStyles.bgLight,
                   backgroundImage: newDept.background_image_url ? `url(${newDept.background_image_url})` : undefined,
-                  backgroundSize: newDept.background_image_url ? "cover" : undefined,
+                  backgroundSize: getTileImageSize(newDept.background_image_url),
                   backgroundPosition: newDept.background_image_url ? "center" : undefined,
                 }}
               >
@@ -748,11 +749,11 @@ export default function AdminDepartments() {
                   Live Preview
                 </Label>
                 <div
-                  className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center"
+                  className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center bg-no-repeat"
                   style={{
                     background: editingDept.background_image_url ? undefined : previewStyles.bgLight,
                     backgroundImage: editingDept.background_image_url ? `url(${editingDept.background_image_url})` : undefined,
-                    backgroundSize: editingDept.background_image_url ? "cover" : undefined,
+                    backgroundSize: getTileImageSize(editingDept.background_image_url),
                     backgroundPosition: editingDept.background_image_url ? "center" : undefined,
                   }}
                 >

@@ -1,3 +1,4 @@
+import { getTileImageSize } from "@/lib/tileImageFraming";
 import { getFacultyBackground } from "@/lib/facultyBackground";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -254,11 +255,12 @@ export default function AdminFaculties() {
                   <div className="p-4 flex items-center gap-4">
                     {(icon || backgroundImage) && (
                       <div
-                        className="relative w-12 h-12 rounded-lg bg-primary/10 bg-cover bg-center flex items-center justify-center text-2xl shrink-0 overflow-hidden"
+                        className="relative w-12 h-12 rounded-lg bg-primary/10 bg-cover bg-center bg-no-repeat flex items-center justify-center text-2xl shrink-0 overflow-hidden"
                         style={{
                           backgroundImage: backgroundImage
                             ? `url(${backgroundImage})`
                             : undefined,
+                          backgroundSize: getTileImageSize(backgroundImage),
                         }}
                       >
                         {backgroundImage && (
@@ -354,10 +356,10 @@ export default function AdminFaculties() {
           <div className="space-y-4 py-2">
             {(newFaculty.backgroundImageUrl || newFaculty.name) && (
               <div
-                className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center border border-border"
+                className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center bg-no-repeat border border-border"
                 style={{
                   backgroundImage: newFaculty.backgroundImageUrl ? `url(${newFaculty.backgroundImageUrl})` : undefined,
-                  backgroundSize: newFaculty.backgroundImageUrl ? "cover" : undefined,
+                  backgroundSize: getTileImageSize(newFaculty.backgroundImageUrl),
                   backgroundPosition: newFaculty.backgroundImageUrl ? "center" : undefined,
                 }}
               >
@@ -476,12 +478,12 @@ export default function AdminFaculties() {
             <div className="space-y-4 py-2">
               {(editingFaculty.backgroundImageUrl || editingFaculty.name) && (
                 <div
-                  className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center border border-border"
+                  className="p-4 rounded-xl relative overflow-hidden min-h-[72px] bg-cover bg-center bg-no-repeat border border-border"
                   style={{
                     backgroundImage: editingFaculty.backgroundImageUrl
                       ? `url(${editingFaculty.backgroundImageUrl})`
                       : undefined,
-                    backgroundSize: editingFaculty.backgroundImageUrl ? "cover" : undefined,
+                    backgroundSize: getTileImageSize(editingFaculty.backgroundImageUrl),
                     backgroundPosition: editingFaculty.backgroundImageUrl ? "center" : undefined,
                   }}
                 >

@@ -1,3 +1,4 @@
+import { getTileImageSize } from "@/lib/tileImageFraming";
 import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { getDepartmentStyles } from "@/lib/departmentColors";
@@ -48,9 +49,11 @@ export function DepartmentTile({
       >
         <button
           onClick={onClick}
-          className="w-full text-left p-5 rounded-xl transition-all duration-300 group border border-white/10 relative overflow-hidden bg-cover bg-center min-h-[88px] flex items-center"
+          className="w-full text-left p-5 rounded-xl transition-all duration-300 group border border-white/10 relative overflow-hidden bg-cover bg-center bg-no-repeat min-h-[88px] flex items-center"
           style={{
             backgroundImage: `url(${backgroundImageUrl})`,
+            backgroundSize: getTileImageSize(backgroundImageUrl),
+            backgroundColor: color || "#111827",
           }}
         >
           <div

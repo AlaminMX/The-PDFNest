@@ -1,0 +1,31 @@
+export const TILE_CROP_FRAGMENT = "#tile-crop";
+
+export const TILE_CROP_SIZES = {
+  faculty: { width: 960, height: 720 },
+  department: { width: 960, height: 480 },
+};
+
+export function getTileCrop(
+  imageWidth: number,
+  imageHeight: number,
+  width: number,
+  height: number,
+  zoom: number,
+  positionX: number,
+  positionY: number,
+) {
+  const scale = Math.max(width / imageWidth, height / imageHeight) * zoom / 100;
+  const drawWidth = imageWidth * scale;
+  const drawHeight = imageHeight * scale;
+  return {
+    width: drawWidth,
+    height: drawHeight,
+    x: -Math.max(0, drawWidth - width) * positionX / 100,
+    y: -Math.max(0, drawHeight - height) * positionY / 100,
+  };
+}
+
+export function getTileImageSize(url: string | null | undefined) {
+  if (!url) return undefined;
+  return url.endsWith(TILE_CROP_FRAGMENT) ? "contain" : "cover";
+}

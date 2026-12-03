@@ -1,3 +1,4 @@
+import { getTileImageSize } from "@/lib/tileImageFraming";
 import { getFacultyBackground } from "@/lib/facultyBackground";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -482,10 +483,11 @@ function FacultyCard({ faculty, styles, index, onClick }: { faculty: any; styles
     >
       <button
         onClick={onClick}
-        className="w-full text-left p-5 rounded-2xl transition-all duration-200 group aspect-[4/3] flex flex-col justify-between relative overflow-hidden text-white bg-cover bg-center"
+        className="w-full text-left p-5 rounded-2xl transition-all duration-200 group aspect-[4/3] flex flex-col justify-between relative overflow-hidden text-white bg-cover bg-center bg-no-repeat"
         style={{
           backgroundColor: vibrantBg,
           backgroundImage: bgImage ? `url(${bgImage})` : undefined,
+          backgroundSize: getTileImageSize(bgImage),
           boxShadow: `0 10px 30px -10px ${styles.glowColor || "rgba(0,0,0,0.3)"}`,
         }}
       >

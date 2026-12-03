@@ -1,3 +1,4 @@
+import { getTileImageSize } from "@/lib/tileImageFraming";
 import { getFacultyBackground } from "@/lib/facultyBackground";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
@@ -182,14 +183,15 @@ function FacultyCard({
       className="group relative text-left rounded-xl border transition-all duration-200 p-5 w-full focus:outline-none focus:ring-2 focus:ring-primary/40"
       style={{
         backgroundColor: backgroundImage
-          ? "transparent"
+          ? (getTileImageSize(backgroundImage) === "contain" ? styles.bgLight : "transparent")
           : hovered
             ? styles.bgHover
             : styles.bgLight,
         backgroundImage: backgroundImage
           ? `linear-gradient(${overlayColor}, ${overlayColor}), url(${backgroundImage})`
           : undefined,
-        backgroundSize: backgroundImage ? "cover" : undefined,
+        backgroundSize: backgroundImage ? `cover, ${getTileImageSize(backgroundImage)}` : undefined,
+        backgroundRepeat: "no-repeat",
         backgroundPosition: backgroundImage ? "center" : undefined,
         borderColor: hovered
           ? `hsla(${styles.hsl.h}, ${styles.hsl.s}%, ${styles.hsl.l}%, 0.35)`
