@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PDFViewer } from "@/components/PDFViewer";
-import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
+import { getAuthenticatedStorageSource, revokeStorageObjectUrl } from "@/lib/privateStoragePreview";
 
 type StatusFilter = "pending" | "approved" | "rejected" | "all";
 
@@ -40,12 +40,36 @@ function PreviewButton({ filePath, fileName }: { filePath: string; fileName: str
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState<{ url: string; headers: Record<string, string> } | null>(null);
 
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const extension = (filePath.split(".").pop() || "").toLowerCase();
+  const isPdf = extension === "pdf";
+  const isImage = ["jpg", "jpeg", "png", "webp"].includes(extension);
+
+  useEffect(() => () => revokeStorageObjectUrl(imageUrl), [imageUrl]);
+
   const handlePreview = async () => {
     setLoading(true);
     try {
-      setPreview(await getAuthenticatedStorageSource("school_pdfs", filePath));
+      if (isPdf) {
+        setPreview(await getAuthenticatedStorageSource("school_pdfs", filePath));
+        return;
+      }
+
+      const { data, error } = await supabase.storage.from("school_pdfs").download(filePath);
+      if (error) throw error;
+      const objectUrl = URL.createObjectURL(data);
+      if (isImage) {
+        setImageUrl(objectUrl);
+        return;
+      }
+
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = fileName;
+      link.click();
+      window.setTimeout(() => revokeStorageObjectUrl(objectUrl), 1000);
     } catch {
-      toast.error("Could not open preview");
+      toast.error(isPdf || isImage ? "Could not open preview" : "Could not download file");
     } finally {
       setLoading(false);
     }
@@ -53,7 +77,7 @@ function PreviewButton({ filePath, fileName }: { filePath: string; fileName: str
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
+      <Button variant="ghost" size="sm" onClick={handlePreview} disabled={loading} title={isPdf || isImage ? "Preview file" : "Download file"} aria-label={isPdf || isImage ? "Preview file" : "Download file"}>
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
       </Button>
       <PDFViewer
@@ -63,6 +87,12 @@ function PreviewButton({ filePath, fileName }: { filePath: string; fileName: str
         pdfHeaders={preview?.headers}
         fileName={fileName}
       />
+      <Dialog open={!!imageUrl} onOpenChange={(open) => { if (!open) setImageUrl(null); }}>
+        <DialogContent className="max-w-3xl" aria-describedby={undefined}>
+          <DialogHeader><DialogTitle>{fileName}</DialogTitle></DialogHeader>
+          {imageUrl && <img src={imageUrl} alt={fileName} className="max-h-[75vh] w-full object-contain" />}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
