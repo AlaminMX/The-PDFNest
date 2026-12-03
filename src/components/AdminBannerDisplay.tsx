@@ -178,7 +178,7 @@ export function AdminBannerDisplay({ showOnProfile = false }: AdminBannerDisplay
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-md rounded-2xl overflow-hidden text-white shadow-2xl"
+              className="relative w-full max-w-md rounded-2xl text-white shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain"
               style={{
                 background: `linear-gradient(135deg, ${resolveColor(popupBanner.gradient_from)}, ${resolveColor(popupBanner.gradient_to)})`,
               }}

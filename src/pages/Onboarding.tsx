@@ -475,7 +475,7 @@ export default function Onboarding() {
 
       {showComplete && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111] p-6 text-center shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111] p-6 text-center shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
             <CheckCircle2 className="mx-auto h-12 w-12 text-green-400" />
             <h2 className="mt-4 text-xl font-semibold">Welcome to PDFNest!</h2>
             <p className="mt-2 text-sm text-white/50">

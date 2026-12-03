@@ -309,7 +309,7 @@ export function NavigationTutorial({ open, onOpenChange }: NavigationTutorialPro
   // Desktop: Centered Dialog
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm p-0 gap-0 overflow-hidden">
+      <DialogContent className="max-w-sm p-0 gap-0 overflow-x-hidden">
         <DialogTitle className="sr-only">{currentStepData.title}</DialogTitle>
         {content}
       </DialogContent>

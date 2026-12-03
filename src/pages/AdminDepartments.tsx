@@ -729,7 +729,7 @@ export default function AdminDepartments() {
 
       {/* Edit Dialog */}
       <Dialog open={!!editingDept} onOpenChange={() => setEditingDept(null)}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto overscroll-contain">
+        <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-primary" />
