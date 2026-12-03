@@ -548,12 +548,21 @@ export default function AdminFaculties() {
               <TileImageUpload
                 kind="faculty"
                 value={editingFaculty.backgroundImageUrl}
-                onChange={(url) =>
-                  setEditingFaculty({
-                    ...editingFaculty,
-                    backgroundImageUrl: url || "",
-                  })
-                }
+                onSaveCrop={async (url) => {
+                  const { error } = await supabase
+                    .from("faculties")
+                    .update({ background_image_url: url })
+                    .eq("id", editingFaculty.id)
+                    .select("id")
+                    .single();
+                  if (error) throw error;
+                  void refresh();
+                }}
+                onChange={(url) => setEditingFaculty((current: typeof editingFaculty) =>
+                  current?.id === editingFaculty.id
+                    ? { ...current, backgroundImageUrl: url || "" }
+                    : current
+                )}
               />
               {editingFaculty.backgroundImageUrl && (
                 <div className="space-y-2">

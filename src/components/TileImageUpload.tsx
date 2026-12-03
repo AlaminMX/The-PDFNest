@@ -22,6 +22,7 @@ interface Props {
   kind: "faculty" | "department";
   value: string | null | undefined;
   onChange: (url: string | null) => void;
+  onSaveCrop?: (url: string) => Promise<void>;
   label?: string;
   helpText?: string;
 }
@@ -54,6 +55,7 @@ export function TileImageUpload({
   kind,
   value,
   onChange,
+  onSaveCrop,
   label = "Background image",
   helpText = "Crop a JPG, PNG, or WebP image. PDFNest saves it as a compressed WebP.",
 }: Props) {
@@ -152,9 +154,11 @@ export function TileImageUpload({
       await verifyTileUploadBucketConfig();
 
       const { publicUrl } = await uploadTileImage({ kind, blob });
-      onChange(publicUrl + TILE_CROP_FRAGMENT);
+      const cropUrl = publicUrl + TILE_CROP_FRAGMENT;
+      await onSaveCrop?.(cropUrl);
+      onChange(cropUrl);
       setEditorOpen(false);
-      toast.success("Image ready. Save the faculty or department to publish it.");
+      toast.success(onSaveCrop ? "Image published to the faculty tile." : "Image ready. Save the faculty or department to publish it.");
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
     } finally {
@@ -237,7 +241,8 @@ export function TileImageUpload({
           <DialogHeader>
             <DialogTitle>Edit background image</DialogTitle>
             <DialogDescription>
-              Adjust the crop before uploading. You can also edit the current uploaded image and save a new version.
+              {onSaveCrop ? "Saving this image updates the public faculty tile immediately." : "Adjust the crop before uploading."}
+              {" Moving the image at minimum zoom may zoom in slightly to keep the frame filled."}
             </DialogDescription>
           </DialogHeader>
 

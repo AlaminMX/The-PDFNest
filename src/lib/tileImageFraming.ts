@@ -14,7 +14,11 @@ export function getTileCrop(
   positionX: number,
   positionY: number,
 ) {
-  const scale = Math.max(width / imageWidth, height / imageHeight) * zoom / 100;
+  const coverScale = Math.max(width / imageWidth, height / imageHeight) * zoom / 100;
+  // At minimum zoom, a fitted axis needs extra image area before it can pan.
+  const horizontalScale = (width / imageWidth) * (1 + 0.18 * Math.abs(positionX - 50) / 50);
+  const verticalScale = (height / imageHeight) * (1 + 0.18 * Math.abs(positionY - 50) / 50);
+  const scale = Math.max(coverScale, horizontalScale, verticalScale);
   const drawWidth = imageWidth * scale;
   const drawHeight = imageHeight * scale;
   return {
