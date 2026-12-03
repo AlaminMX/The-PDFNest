@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Edit3, ImagePlus, Loader2, RotateCcw, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 
+import { getTileCrop, getTileImageSize, TILE_CROP_FRAGMENT, TILE_CROP_SIZES } from "@/lib/tileImageFraming";
 import { verifyTileUploadBucketConfig } from "@/lib/tileUploadStorage";
 import { ALLOWED_IMAGE_MIME_TYPES, normalizeImageMime, uploadTileImage } from "@/lib/uploadImage";
 
@@ -26,8 +27,6 @@ interface Props {
 }
 
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
-const EDITED_IMAGE_WIDTH = 960;
-const EDITED_IMAGE_HEIGHT = 640;
 const IMAGE_EXTENSION_TO_MIME: Record<string, (typeof ALLOWED_IMAGE_MIME_TYPES)[number]> = {
   ".jpeg": "image/jpeg",
   ".jpg": "image/jpeg",
@@ -66,14 +65,20 @@ export function TileImageUpload({
   const [positionX, setPositionX] = useState(50);
   const [positionY, setPositionY] = useState(50);
 
-  const previewStyle = useMemo(
-    () => ({
-      backgroundImage: pendingImage ? `url(${pendingImage.source})` : undefined,
-      backgroundPosition: `${positionX}% ${positionY}%`,
-      backgroundSize: `${zoom}%`,
-    }),
-    [pendingImage, positionX, positionY, zoom],
-  );
+  const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
+  const frame = TILE_CROP_SIZES[kind];
+  const crop = loadedImage
+    ? getTileCrop(loadedImage.naturalWidth, loadedImage.naturalHeight, frame.width, frame.height, zoom, positionX, positionY)
+    : null;
+
+  useEffect(() => {
+    if (!editorOpen || !pendingImage) return;
+    let current = true;
+    void loadImage(pendingImage.source)
+      .then((image) => { if (current) setLoadedImage(image); })
+      .catch((error: Error) => { if (current) toast.error(error.message); });
+    return () => { current = false; };
+  }, [editorOpen, pendingImage]);
 
   useEffect(() => {
     verifyTileUploadBucketConfig().catch((error) => {
@@ -95,6 +100,7 @@ export function TileImageUpload({
 
   const openEditor = (image: PendingImage) => {
     if (pendingImage?.objectUrl) URL.revokeObjectURL(pendingImage.objectUrl);
+    setLoadedImage(null);
     setPendingImage(image);
     resetEditor();
     setEditorOpen(true);
@@ -125,29 +131,20 @@ export function TileImageUpload({
   };
 
   const uploadEditedImage = async () => {
-    if (!pendingImage) return;
+    if (!loadedImage || !crop) return;
 
     setUploading(true);
     try {
-      const image = await loadImage(pendingImage.source);
       const canvas = document.createElement("canvas");
-      canvas.width = EDITED_IMAGE_WIDTH;
-      canvas.height = EDITED_IMAGE_HEIGHT;
+      canvas.width = frame.width;
+      canvas.height = frame.height;
 
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Image editor is unavailable in this browser.");
 
-      const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight) * (zoom / 100);
-      const drawWidth = image.naturalWidth * scale;
-      const drawHeight = image.naturalHeight * scale;
-      const extraX = Math.max(0, drawWidth - canvas.width);
-      const extraY = Math.max(0, drawHeight - canvas.height);
-      const drawX = -extraX * (positionX / 100);
-      const drawY = -extraY * (positionY / 100);
-
       context.fillStyle = "#ffffff";
       context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(image, drawX, drawY, drawWidth, drawHeight);
+      context.drawImage(loadedImage, crop.x, crop.y, crop.width, crop.height);
 
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", 0.8));
       if (blob?.type !== "image/webp") throw new Error("This browser could not compress the image to WebP.");
@@ -155,9 +152,9 @@ export function TileImageUpload({
       await verifyTileUploadBucketConfig();
 
       const { publicUrl } = await uploadTileImage({ kind, blob });
-      onChange(publicUrl);
+      onChange(publicUrl + TILE_CROP_FRAGMENT);
       setEditorOpen(false);
-      toast.success("Image uploaded");
+      toast.success("Image ready. Save the faculty or department to publish it.");
     } catch (err: any) {
       toast.error(err.message || "Upload failed");
     } finally {
@@ -181,8 +178,8 @@ export function TileImageUpload({
 
       <div className="flex items-center gap-3">
         <div
-          className="h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/30 bg-cover bg-center"
-          style={value ? { backgroundImage: `url(${value})` } : undefined}
+          className="h-16 w-24 shrink-0 overflow-hidden rounded-lg border border-border bg-muted/30 bg-cover bg-center bg-no-repeat"
+          style={value ? { backgroundImage: `url(${value})`, backgroundSize: getTileImageSize(value) } : undefined}
         >
           {!value && (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
@@ -235,7 +232,7 @@ export function TileImageUpload({
         }}
       />
 
-      <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
+      <Dialog open={editorOpen} onOpenChange={(open) => { if (!uploading) setEditorOpen(open); }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>Edit background image</DialogTitle>
@@ -245,7 +242,12 @@ export function TileImageUpload({
           </DialogHeader>
 
           <div className="space-y-5">
-            <div className="aspect-[3/2] overflow-hidden rounded-xl border bg-muted bg-no-repeat" style={previewStyle} />
+            <div className="overflow-hidden rounded-xl bg-white bg-no-repeat" style={{
+              aspectRatio: `${frame.width} / ${frame.height}`,
+              backgroundImage: crop && pendingImage ? `url(${pendingImage.source})` : undefined,
+              backgroundPosition: `${positionX}% ${positionY}%`,
+              backgroundSize: crop ? `${crop.width / frame.width * 100}% ${crop.height / frame.height * 100}%` : undefined,
+            }} />
 
             <div className="space-y-4">
               <div className="space-y-2">
@@ -264,15 +266,15 @@ export function TileImageUpload({
           </div>
 
           <DialogFooter className="gap-2 sm:justify-between">
-            <Button type="button" variant="outline" onClick={resetEditor} className="gap-2">
+            <Button type="button" variant="outline" disabled={uploading} onClick={resetEditor} className="gap-2">
               <RotateCcw className="h-4 w-4" />
               Reset
             </Button>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setEditorOpen(false)}>
+              <Button type="button" variant="outline" disabled={uploading} onClick={() => setEditorOpen(false)}>
                 Cancel
               </Button>
-              <Button type="button" disabled={uploading || !pendingImage} onClick={uploadEditedImage} className="gap-2">
+              <Button type="button" disabled={uploading || !crop} onClick={uploadEditedImage} className="gap-2">
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 Save image
               </Button>

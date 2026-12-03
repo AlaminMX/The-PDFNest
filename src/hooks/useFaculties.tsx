@@ -94,5 +94,13 @@ export function useFaculties({ includeHidden = false } = {}) {
     return () => abortRef.current?.abort();
   }, []);
 
-  return { faculties, loading, error, refresh: () => fetchFaculties(true) };
+  const refresh = () => {
+    if (includeHidden) {
+      _cache = null;
+      _cacheTime = 0;
+    }
+    return fetchFaculties(true);
+  };
+
+  return { faculties, loading, error, refresh };
 }
