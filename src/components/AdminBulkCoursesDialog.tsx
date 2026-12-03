@@ -15,7 +15,7 @@ interface Props {
   onCreated: (level: number) => void;
 }
 
-const codeKey = (code: string) => code.toUpperCase().replace(/\s+/g, "");
+const codeKey = (code: string) => code.toUpperCase().replace(/\s+/g, "").replace(/^AFIT-/, "");
 
 function parseCourses(text: string, existingCodes: string[]) {
   const seen = new Set(existingCodes.map(codeKey));
@@ -61,10 +61,30 @@ export function AdminBulkCoursesDialog({
 
     setSaving(true);
     try {
+      const { data: currentCourses, error: lookupError } = await supabase
+        .from("courses")
+        .select("code")
+        .eq("department_id", departmentId);
+      if (lookupError) {
+        toast.error("Could not check existing courses. Try again before importing.");
+        return;
+      }
+
+      const latest = parseCourses(text, [
+        ...existingCodes,
+        ...currentCourses.map((course) => course.code),
+      ]);
+      if (!latest.courses.length) {
+        toast.info("All course codes are already in this department.");
+        onCreated(level);
+        onClose();
+        return;
+      }
+
       const { data, error } = await supabase
         .from("courses")
         .upsert(
-          courses.map((course) => ({
+          latest.courses.map((course) => ({
             ...course,
             department_id: departmentId,
             level,
@@ -80,7 +100,7 @@ export function AdminBulkCoursesDialog({
       }
 
       const added = data.length;
-      const skippedCount = skipped.length + courses.length - added;
+      const skippedCount = latest.skipped.length + latest.courses.length - added;
       toast.success(`Created ${added} ${added === 1 ? "course" : "courses"}.` +
         (skippedCount ? ` Skipped ${skippedCount} duplicate ${skippedCount === 1 ? "row" : "rows"}.` : ""));
       onCreated(level);
