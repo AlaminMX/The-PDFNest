@@ -305,7 +305,7 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
       <SheetContent 
         ref={sheetRef}
         side="bottom" 
-        className="h-[95vh] rounded-t-3xl p-0 flex flex-col fullscreen:h-screen fullscreen:rounded-none"
+        className="h-[95vh] rounded-t-3xl p-0 flex flex-col overflow-hidden fullscreen:h-screen fullscreen:max-h-none fullscreen:rounded-none"
       >
         <SheetTitle className="sr-only">{fileName || "PDF Document Viewer"}</SheetTitle>
         {/* Header */}

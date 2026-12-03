@@ -392,7 +392,7 @@ export default function AdminDepartmentLevels() {
 
       {mergeSource && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-background rounded-xl border shadow-xl p-6 w-full max-w-md space-y-4">
+          <div className="bg-background rounded-xl border shadow-xl p-6 w-full max-w-md space-y-4 max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
             <h3 className="font-semibold">Merge Pending Course</h3>
             <p className="text-sm text-muted-foreground">Merge <strong>{mergeSource.code}</strong> into an existing approved course. All uploads will be moved.</p>
             <div className="space-y-1">
