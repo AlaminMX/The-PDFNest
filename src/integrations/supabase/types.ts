@@ -1484,6 +1484,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_intelligence_analytics: {
+        Args: { p_start: string; p_end: string; p_department?: string | null; p_level?: number | null; p_grain?: string }
+        Returns: Json
+      }
       admin_delete_course: {
         Args: { _course_id: string }
         Returns: {

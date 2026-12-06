@@ -33,6 +33,7 @@ const AdminDepartments = lazy(() => import("./pages/AdminDepartments"));
 const AdminBanners = lazy(() => import("./pages/AdminBanners"));
 const AdminCategories = lazy(() => import("./pages/AdminCategories"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
+const AdminIntelligence = lazy(() => import("./pages/AdminIntelligence"));
 const AdminActivity = lazy(() => import("./pages/AdminActivity"));
 const AFITPDFs = lazy(() => import("./pages/AFITPDFs"));
 const FacultySelection = lazy(() => import("./pages/FacultySelection"));
@@ -165,6 +166,7 @@ const App = () => (
                   <Route path="banners" element={<AdminBanners />} />
                   <Route path="categories" element={<AdminCategories />} />
                   <Route path="activity" element={<AdminActivity />} />
+                  <Route path="intelligence" element={<AdminIntelligence />} />
                   <Route path="user/:userId" element={<AdminUserDetail />} />
                   <Route path="faculties" element={<AdminFaculties />} />
                   <Route path="projects" element={<AdminProjects />} />
