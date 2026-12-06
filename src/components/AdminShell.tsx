@@ -22,7 +22,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { LoadingState } from "@/components/LoadingState";
 import {
   ArrowLeft, LayoutDashboard, Building2, UserCog, Megaphone, Activity,
-  ShoppingBag, Inbox, FileText, LogOut, Tag,
+  ShoppingBag, Inbox, FileText, LogOut, Tag, ChartNoAxesCombined,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -33,6 +33,7 @@ const items = [
   { label: "Categories", path: "/admin/categories", icon: Tag },
   { label: "Reps", path: "/admin/reps", icon: UserCog },
   { label: "Banners", path: "/admin/banners", icon: Megaphone },
+  { label: "Intelligence & Analytics", path: "/admin/intelligence", icon: ChartNoAxesCombined },
   { label: "Activity", path: "/admin/activity", icon: Activity },
   { label: "Final Year Projects", path: "/admin/projects", icon: ShoppingBag },
   { label: "Pending Uploads", path: "/admin/uploads", icon: Inbox },
