@@ -547,7 +547,7 @@ export default function StandaloneDocuments() {
         )}
       </main>
 
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={!!viewer}
         onClose={() => setViewer(null)}
         pdfUrl={viewer?.url || ""}

@@ -2,6 +2,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Button } from "@/components/ui/button";
 import { FileText, Download, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
+import { useState } from "react";
+import { PDFViewer } from "@/components/PDFViewer";
 
 interface SimplePDFPreviewProps {
   isOpen: boolean;
@@ -22,9 +24,11 @@ export function SimplePDFPreview({
   createdAt,
 }: SimplePDFPreviewProps) {
   
-  const handleReadPDF = () => {
-    window.open(pdfUrl, '_blank');
-  };
+  const [reading, setReading] = useState(false);
+  if (isOpen && reading) {
+    return <PDFViewer isOpen pdfUrl={pdfUrl} fileName={fileName} fileSize={fileSize}
+      onClose={() => { setReading(false); onClose(); }} />;
+  }
 
   const handleDownload = async () => {
     try {
@@ -94,7 +98,7 @@ export function SimplePDFPreview({
           {/* Action Buttons */}
           <div className="flex flex-col w-full gap-3 px-2">
             <Button 
-              onClick={handleReadPDF}
+              onClick={() => setReading(true)}
               className="w-full gap-2 h-12 rounded-xl text-base"
               size="lg"
             >

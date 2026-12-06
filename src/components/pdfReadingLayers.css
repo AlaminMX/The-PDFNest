@@ -1,0 +1,31 @@
+.pdf-reading-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  -webkit-text-size-adjust: none;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+}
+
+.pdf-reading-text :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+}
+
+.pdf-reading-text ::selection {
+  background: rgb(39 104 255 / 28%);
+}
+
+.pdf-reading-text br::selection {
+  background: transparent;
+}
+
+.pdf-reading-text[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdf-reading-text[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdf-reading-text[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }

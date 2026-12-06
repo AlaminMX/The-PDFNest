@@ -544,7 +544,7 @@ function PreviewFileButton({ filePath, fileName }: { filePath: string; fileName:
       <Button variant="outline" size="sm" onClick={handlePreview} disabled={loading} title="Preview file">
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
       </Button>
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={!!preview}
         onClose={() => setPreview(null)}
         pdfUrl={preview?.url || ""}

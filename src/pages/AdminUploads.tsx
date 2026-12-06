@@ -23,6 +23,7 @@ import {
   FileText, Filter, Building2, Inbox, ScrollText
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DocumentReadingAttribution } from "@/components/DocumentReadingAttribution";
 import { PDFViewer } from "@/components/PDFViewer";
 import { getAuthenticatedStorageSource, revokeStorageObjectUrl } from "@/lib/privateStoragePreview";
 
@@ -80,7 +81,7 @@ function PreviewButton({ filePath, fileName }: { filePath: string; fileName: str
       <Button variant="ghost" size="sm" onClick={handlePreview} disabled={loading} title={isPdf || isImage ? "Preview file" : "Download file"} aria-label={isPdf || isImage ? "Preview file" : "Download file"}>
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />}
       </Button>
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={!!preview}
         onClose={() => setPreview(null)}
         pdfUrl={preview?.url || ""}
@@ -91,6 +92,7 @@ function PreviewButton({ filePath, fileName }: { filePath: string; fileName: str
         <DialogContent className="max-w-3xl" aria-describedby={undefined}>
           <DialogHeader><DialogTitle>{fileName}</DialogTitle></DialogHeader>
           {imageUrl && <img src={imageUrl} alt={fileName} className="max-h-[75vh] w-full object-contain" />}
+          <DocumentReadingAttribution />
         </DialogContent>
       </Dialog>
     </>

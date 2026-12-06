@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
+import { PDFViewer } from "@/components/PDFViewer";
+import { getAuthenticatedStorageSource, type AuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,14 +30,13 @@ function StatusBadge({ status }: { status: string }) {
   }
 }
 
-function PreviewButton({ filePath }: { filePath: string }) {
+function PreviewButton({ filePath, fileName }: { filePath: string; fileName: string }) {
   const [loading, setLoading] = useState(false);
+  const [preview, setPreview] = useState<AuthenticatedStorageSource | null>(null);
   const handlePreview = async () => {
     setLoading(true);
     try {
-      const { data } = await supabase.storage.from("school_pdfs").createSignedUrl(filePath, 300);
-      if (data?.signedUrl) window.open(data.signedUrl, "_blank");
-      else toast.error("Could not generate preview link");
+      setPreview(await getAuthenticatedStorageSource("school_pdfs", filePath));
     } catch {
       toast.error("Preview failed");
     } finally {
@@ -44,10 +44,16 @@ function PreviewButton({ filePath }: { filePath: string }) {
     }
   };
   return (
-    <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handlePreview} disabled={loading}>
-      {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3 mr-1" />}
-      Preview
-    </Button>
+    <>
+      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handlePreview} disabled={loading}>
+        {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Eye className="w-3 h-3 mr-1" />}
+        Preview
+      </Button>
+      {preview && (
+        <PDFViewer documentSource="institutional" isOpen onClose={() => setPreview(null)}
+          pdfUrl={preview.url} pdfHeaders={preview.headers} fileName={fileName} />
+      )}
+    </>
   );
 }
 
@@ -197,7 +203,7 @@ export function ContributorStats({ userId }: ContributorStatsProps) {
                       </p>
                     )}
                   </div>
-                  <PreviewButton filePath={upload.file_path} />
+                  <PreviewButton filePath={upload.file_path} fileName={upload.original_file_name || upload.title} />
                 </div>
               ))}
             </div>

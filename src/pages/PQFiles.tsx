@@ -175,7 +175,7 @@ export default function PQFiles() {
       </main>
 
       <GuestAuthPrompt open={guestOpen} action="download past questions" onClose={() => setGuestOpen(false)} />
-      <PDFViewer isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} pdfHeaders={viewerPdfHeaders} fileName={selectedTitle} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }} />
+      <PDFViewer documentSource="institutional" isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} pdfHeaders={viewerPdfHeaders} fileName={selectedTitle} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }} />
       <SmartBottomNav />
     </div>
   );
