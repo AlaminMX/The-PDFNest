@@ -22,6 +22,10 @@ import { toast } from "sonner";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { getCachedPDF } from "@/lib/offlineStorage";
+import { hasIvoryBackground, READING_PAGE_COLORS, safeReadingLink, supportsReadingColors } from "@/lib/pdfReadingTheme";
+import { DocumentReadingAttribution } from "@/components/DocumentReadingAttribution";
+import { OriginalDocumentViewer } from "@/components/OriginalDocumentViewer";
+import "./pdfReadingLayers.css";
 
 // Set up PDF.js worker
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -33,6 +37,7 @@ interface PDFViewerProps {
   pdfHeaders?: Record<string, string>;
   fileName: string;
   fileSize?: number;
+  documentSource?: "institutional" | "personal";
   fileId?: string;
   courseCode?: string;
   onDelete?: () => void;
@@ -40,7 +45,24 @@ interface PDFViewerProps {
   isDeleting?: boolean;
 }
 
-export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileSize, fileId, courseCode, onDelete, canDelete, isDeleting }: PDFViewerProps) {
+type ReadingLink = {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  url?: string;
+  destination?: string | unknown[];
+  label: string;
+};
+
+export function PDFViewer(props: PDFViewerProps) {
+  const extension = /\.(docx?|pptx?|jpe?g|png|webp)$/i.exec(props.pdfUrl.split(/[?#]/, 1)[0])?.[1]?.toLowerCase();
+  if (extension) return <OriginalDocumentViewer {...props} extension={extension} />;
+  return <PdfReadingViewer {...props} />;
+}
+
+function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileSize, fileId, courseCode, onDelete, canDelete, isDeleting, documentSource = "personal" }: PDFViewerProps) {
   const [pdfDoc, setPdfDoc] = useState<pdfjs.PDFDocumentProxy | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -51,18 +73,33 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
   const [error, setError] = useState<string | null>(null);
   const [initialRenderDone, setInitialRenderDone] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [readingColors, setReadingColors] = useState(true);
+  const [pageAppearance, setPageAppearance] = useState<{ page: number; mode: "ivory" | "original" } | null>(null);
+  const [pageLinks, setPageLinks] = useState<ReadingLink[]>([]);
+  const [viewportWidth, setViewportWidth] = useState(0);
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const renderTaskRef = useRef<pdfjs.RenderTask | null>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  const textTaskRef = useRef<pdfjs.TextLayer | null>(null);
+  const renderGeneration = useRef(0);
 
   const loggedOpen = useRef<string | null>(null);
+  const cancelCurrentRender = useCallback(() => {
+    renderGeneration.current++;
+    renderTaskRef.current?.cancel();
+    textTaskRef.current?.cancel();
+    renderTaskRef.current = null;
+    textTaskRef.current = null;
+  }, []);
 
   // Load PDF document - check offline cache first, then network with range requests
   useEffect(() => {
     if (!isOpen) {
       loggedOpen.current = null;
+      setPdfDoc(null);
       return;
     }
     if (!pdfUrl && !fileId) return;
@@ -75,6 +112,9 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
       setError(null);
       setLoadingProgress(0);
       setCurrentPage(1);
+      setReadingColors(true);
+      setPageAppearance(null);
+      setPageLinks([]);
       setPdfDoc(null);
       setInitialRenderDone(false);
 
@@ -138,70 +178,109 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
 
     return () => {
       cancelled = true;
-      if (renderTaskRef.current) {
-        renderTaskRef.current.cancel();
-      }
+      cancelCurrentRender();
       void loadingTask?.destroy().catch(console.error);
     };
-  }, [isOpen, pdfUrl, pdfHeaders, fileId, fileName, courseCode, retryKey]);
+  }, [isOpen, pdfUrl, pdfHeaders, fileId, fileName, courseCode, retryKey, cancelCurrentRender]);
 
-  // Render current page - use 1x DPI on first render for speed, then re-render at full quality
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!isOpen || !container) return;
+    const update = () => setViewportWidth(container.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [isOpen, pdfDoc, loading]);
+
   const renderPage = useCallback(async (pageNum: number) => {
-    if (!pdfDoc || !canvasRef.current || !containerRef.current) return;
+    const canvas = canvasRef.current;
+    const textContainer = textLayerRef.current;
+    if (!pdfDoc || !canvas || !textContainer || viewportWidth <= 32) return;
 
-    if (renderTaskRef.current) {
-      renderTaskRef.current.cancel();
-      renderTaskRef.current = null;
-    }
-
+    cancelCurrentRender();
+    const generation = renderGeneration.current;
+    const current = () => renderGeneration.current === generation;
+    textContainer.replaceChildren();
+    setPageLinks([]);
+    setPageAppearance(null);
     setRendering(true);
 
     try {
       const page = await pdfDoc.getPage(pageNum);
-      const canvas = canvasRef.current;
       const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+      const useIvory = readingColors && !!ctx && "filter" in ctx && await supportsReadingColors(page);
+      if (!current() || !ctx) return;
 
-      const containerWidth = containerRef.current.clientWidth - 32;
       const viewport = page.getViewport({ scale: 1 });
-      const fitScale = containerWidth / viewport.width;
-      const adjustedScale = fitScale * scale;
-      
-      const scaledViewport = page.getViewport({ scale: adjustedScale });
-
-      // Use 1x on first render for speed, full DPI after
+      const scaledViewport = page.getViewport({ scale: (viewportWidth - 32) / viewport.width * scale });
       const outputScale = initialRenderDone ? (window.devicePixelRatio || 1) : 1;
       canvas.width = Math.floor(scaledViewport.width * outputScale);
       canvas.height = Math.floor(scaledViewport.height * outputScale);
-      canvas.style.width = `${Math.floor(scaledViewport.width)}px`;
-      canvas.style.height = `${Math.floor(scaledViewport.height)}px`;
+      canvas.style.width = `${scaledViewport.width}px`;
+      canvas.style.height = `${scaledViewport.height}px`;
 
-      const transform = outputScale !== 1 
-        ? [outputScale, 0, 0, outputScale, 0, 0] 
-        : undefined;
-
-      const renderContext = {
+      const params = {
         canvasContext: ctx,
         viewport: scaledViewport,
-        transform,
+        transform: outputScale === 1 ? undefined : [outputScale, 0, 0, outputScale, 0, 0],
       };
+      let themed = useIvory;
+      try {
+        renderTaskRef.current = page.render({ ...params, pageColors: themed ? READING_PAGE_COLORS : undefined });
+        await renderTaskRef.current.promise;
+        if (current() && themed && !hasIvoryBackground(ctx)) {
+          throw new Error("Reading colors were not applied by the browser.");
+        }
+      } catch (error) {
+        if (!current() || !themed) throw error;
+        themed = false;
+        renderTaskRef.current = page.render(params);
+        await renderTaskRef.current.promise;
+      }
+      if (!current()) return;
 
-      renderTaskRef.current = page.render(renderContext);
-      await renderTaskRef.current.promise;
       renderTaskRef.current = null;
-      setRendering(false);
-
-      // After first render at 1x, schedule a full-quality re-render
-      if (!initialRenderDone) {
+      setPageAppearance({ page: pageNum, mode: themed ? "ivory" : "original" });
+      if (!initialRenderDone && outputScale !== (window.devicePixelRatio || 1)) {
         setInitialRenderDone(true);
+        return;
       }
-    } catch (err: any) {
-      if (err?.name !== "RenderingCancelledException") {
+
+      textContainer.style.setProperty("--scale-factor", String(scaledViewport.scale));
+      const textLayer = new pdfjs.TextLayer({
+        textContentSource: page.streamTextContent(),
+        container: textContainer,
+        viewport: scaledViewport,
+      });
+      textTaskRef.current = textLayer;
+      void textLayer.render().catch(() => {
+        // The page canvas already contains the original visible text.
+      });
+
+      const annotations = await page.getAnnotations({ intent: "display" });
+      if (!current()) return;
+      setPageLinks(annotations.flatMap((annotation): ReadingLink[] => {
+        if (annotation.subtype !== "Link" || !Array.isArray(annotation.rect) || annotation.rect.length !== 4) return [];
+        const url = safeReadingLink(annotation.url);
+        const destination = typeof annotation.dest === "string" || Array.isArray(annotation.dest) ? annotation.dest : undefined;
+        if (!url && !destination) return [];
+        const [x1, y1, x2, y2] = scaledViewport.convertToViewportRectangle(annotation.rect);
+        return [{
+          id: annotation.id,
+          left: Math.min(x1, x2), top: Math.min(y1, y2),
+          width: Math.abs(x2 - x1), height: Math.abs(y2 - y1),
+          url, destination, label: annotation.contentsObj?.str || url || "Go to linked page",
+        }];
+      }));
+    } catch (err) {
+      if (current() && err instanceof Error && err.name !== "RenderingCancelledException") {
         console.error("Error rendering page:", err);
-        setRendering(false);
       }
+    } finally {
+      if (current()) setRendering(false);
     }
-  }, [pdfDoc, scale, initialRenderDone]);
+  }, [pdfDoc, scale, initialRenderDone, readingColors, viewportWidth, cancelCurrentRender]);
 
   // Preload adjacent pages
   const preloadPage = useCallback(async (pageNum: number) => {
@@ -215,20 +294,25 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
 
   // Render when page or scale changes, and preload adjacent
   useEffect(() => {
-    if (pdfDoc && currentPage > 0) {
+    if (isOpen && pdfDoc && currentPage > 0) {
       renderPage(currentPage);
       preloadPage(currentPage + 1);
       preloadPage(currentPage - 1);
     }
-  }, [pdfDoc, currentPage, scale, renderPage, preloadPage]);
+  }, [isOpen, pdfDoc, currentPage, renderPage, preloadPage]);
 
-  // Cleanup on close
-  useEffect(() => {
-    if (!isOpen && pdfDoc) {
-      pdfDoc.destroy();
-      setPdfDoc(null);
+  const followDestination = async (destination: string | unknown[]) => {
+    if (!pdfDoc) return;
+    try {
+      const explicit = typeof destination === "string" ? await pdfDoc.getDestination(destination) : destination;
+      const target = explicit?.[0];
+      const index = typeof target === "number" ? target : target && typeof target === "object" && "num" in target
+        ? await pdfDoc.getPageIndex(target as Parameters<pdfjs.PDFDocumentProxy["getPageIndex"]>[0]) : -1;
+      if (index >= 0 && index < pdfDoc.numPages) setCurrentPage(index + 1);
+    } catch {
+      toast.error("This document link is unavailable.");
     }
-  }, [isOpen, pdfDoc]);
+  };
 
   const handlePrevPage = () => {
     if (currentPage > 1) setCurrentPage(prev => prev - 1);
@@ -263,9 +347,13 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
 
   const handleDownload = async () => {
     try {
-      const response = await fetch(pdfUrl, { headers: pdfHeaders });
-      if (!response.ok) throw new Error("Download unavailable");
-      const blob = await response.blob();
+      let blob = fileId ? await getCachedPDF(fileId).catch(() => null) : null;
+      if (!blob) {
+        if (!pdfUrl) throw new Error("Download unavailable");
+        const response = await fetch(pdfUrl, { headers: pdfHeaders });
+        if (!response.ok) throw new Error("Download unavailable");
+        blob = await response.blob();
+      }
       if (!blob.size) throw new Error("Empty download");
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -287,7 +375,7 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
       toast.error("This private file can only be opened in the secure viewer.");
       return;
     }
-    window.open(pdfUrl, "_blank");
+    window.open(pdfUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleRetry = () => {
@@ -353,9 +441,9 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
         </div>
 
         {/* Content */}
-        <div ref={containerRef} className="flex-1 overflow-auto bg-muted/30 flex flex-col items-center py-4">
+        <div ref={containerRef} className="min-h-0 flex-1 overflow-auto bg-muted/30 flex flex-col py-4">
           {loading ? (
-            <div className="flex flex-col items-center justify-center flex-1 gap-4 px-4 w-full max-w-md">
+            <div className="mx-auto flex flex-col items-center justify-center flex-1 gap-4 px-4 w-full max-w-md">
               {/* Skeleton placeholder */}
               <div className="w-full max-w-sm aspect-[3/4] bg-muted rounded-lg animate-pulse" />
               <div className="w-full space-y-2">
@@ -388,13 +476,21 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
               </div>
             </div>
           ) : (
-            <div className="relative">
+            <div className="relative mx-auto w-max shrink-0">
               {rendering && (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/50 z-10">
                   <Loader2 className="h-6 w-6 animate-spin text-primary" />
                 </div>
               )}
-              <canvas ref={canvasRef} className="shadow-lg rounded-lg max-w-full" />
+              <canvas ref={canvasRef} className="block shadow-lg" aria-hidden="true" />
+              <div ref={textLayerRef} className="pdf-reading-text" />
+              {pageLinks.map(({ id, left, top, width, height, url, destination, label }) => {
+                const style = { left, top, width, height };
+                const className = "absolute outline-offset-2 hover:bg-primary/10 focus-visible:outline focus-visible:outline-primary";
+                return url
+                  ? <a key={id} href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className={className} style={style} />
+                  : destination && <button key={id} type="button" aria-label={label} onClick={() => void followDestination(destination)} className={className} style={style} />;
+              })}
             </div>
           )}
         </div>
@@ -402,15 +498,27 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
         {/* Footer Controls */}
         {!loading && !error && (
           <div className="border-t border-border/50 px-4 py-3 bg-background">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs"
+                    aria-pressed={readingColors} onClick={() => setReadingColors(!readingColors)}>
+                    {readingColors ? "Reading colors on" : "Reading colors off"}
+                  </Button>
+                  {readingColors && pageAppearance?.page === currentPage && pageAppearance.mode === "original" && (
+                    <span className="text-xs text-muted-foreground" role="status">Original colors preserved on this page</span>
+                  )}
+                </div>
+                {documentSource === "institutional" && <DocumentReadingAttribution />}
+              </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handlePrevPage} disabled={currentPage <= 1}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handlePrevPage} aria-label="Previous page" disabled={currentPage <= 1}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
                 <span className="text-sm font-medium min-w-[80px] text-center">
                   {currentPage} / {totalPages}
                 </span>
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleNextPage} disabled={currentPage >= totalPages}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleNextPage} aria-label="Next page" disabled={currentPage >= totalPages}>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -418,13 +526,13 @@ export function PDFViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
                 <Button variant="outline" size="sm" className="h-9 px-2 text-xs" onClick={handleFitToPage}>
                   Fit page
                 </Button>
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleZoomOut} disabled={scale <= 0.5}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleZoomOut} aria-label="Zoom out" disabled={scale <= 0.5}>
                   <ZoomOut className="h-4 w-4" />
                 </Button>
                 <span className="text-xs font-medium min-w-[45px] text-center text-muted-foreground">
                   {Math.round(scale * 100)}%
                 </span>
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleZoomIn} disabled={scale >= 3}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleZoomIn} aria-label="Zoom in" disabled={scale >= 3}>
                   <ZoomIn className="h-4 w-4" />
                 </Button>
               </div>

@@ -756,7 +756,7 @@ function CourseLectureNotesContent() {
         onClose={() => setGuestPromptOpen(false)}
       />
 
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={pdfViewerOpen}
         onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }}
         pdfUrl={viewerPdfUrl}

@@ -151,7 +151,7 @@ export default function AdminProjects() {
           </TabsContent>
         </Tabs>
       </div>
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={!!preview}
         onClose={() => setPreview(null)}
         pdfUrl={preview?.url || ""}

@@ -189,7 +189,7 @@ export default function ProjectsPage() {
       </Drawer>
 
       <SmartBottomNav />
-      <PDFViewer
+      <PDFViewer documentSource="institutional"
         isOpen={!!preview}
         onClose={() => setPreview(null)}
         pdfUrl={preview?.url || ""}
