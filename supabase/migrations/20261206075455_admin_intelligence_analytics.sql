@@ -1,8 +1,43 @@
-create index if not exists idx_activity_events_analytics_user_time
-  on public.activity_events (user_id, timestamp)
-  where status in ('OK','SUCCESS');
+-- Production installations can have the structured stream, the legacy log, or neither.
+create schema if not exists pdfnest_reporting;
+revoke all on schema pdfnest_reporting from public, anon, authenticated;
 
-create function public.admin_intelligence_analytics(
+do $migration$
+begin
+  if to_regclass('public.activity_events') is not null then
+    create index if not exists idx_activity_events_analytics_user_time
+      on public.activity_events (user_id, timestamp) where status in ('OK','SUCCESS');
+    execute $view$
+      create or replace view pdfnest_reporting.analytics_activity as
+      select e.user_id::text as user_id, e.timestamp as happened_at, e.action::text as action,
+        e.context as context
+      from public.activity_events e
+      where e.status in ('OK','SUCCESS')
+    $view$;
+  elsif to_regclass('public.user_activity_logs') is not null then
+    execute $view$
+      create or replace view pdfnest_reporting.analytics_activity as
+      select e.user_id::text as user_id, e.created_at as happened_at,
+        upper(e.activity_type)::text as action,
+        coalesce(e.details->'context', e.details, '{}'::jsonb) as context
+      from public.user_activity_logs e
+      where e.created_at is not null
+        and coalesce(upper(e.details->>'status'), 'OK') in ('OK','SUCCESS')
+    $view$;
+  else
+    execute $view$
+      create or replace view pdfnest_reporting.analytics_activity as
+      select null::text as user_id, null::timestamptz as happened_at,
+        null::text as action, null::jsonb as context
+      where false
+    $view$;
+  end if;
+end;
+$migration$;
+
+revoke all on pdfnest_reporting.analytics_activity from public, anon, authenticated;
+
+create or replace function public.admin_intelligence_analytics(
   p_start date,
   p_end date,
   p_department uuid default null,
@@ -65,20 +100,20 @@ begin
     ),
     coverage as (
       select (
-        select e.timestamp::date from public.activity_events e
+        select e.happened_at::date from pdfnest_reporting.analytics_activity e
         join action_names n on n.raw = e.action
-        where e.status in ('OK','SUCCESS') and e.user_id <> 'guest'
-        order by e.timestamp limit 1
+        where e.user_id <> 'guest'
+        order by e.happened_at limit 1
       ) as first_day
     ),
     events as materialized (
-      select a.id as user_id, e.timestamp as happened_at, e.timestamp::date as day, n.feature,
-        case when n.feature = 'Downloads' and e.timestamp >= start_at and e.timestamp < end_at
+      select a.id as user_id, e.happened_at, e.happened_at::date as day, n.feature,
+        case when n.feature = 'Downloads' and e.happened_at >= start_at and e.happened_at < end_at
           then coalesce(e.context #>> '{details,fileId}', e.context ->> 'fileId') end as file_ref
       from accounts a
-      join public.activity_events e on e.user_id = a.id::text and e.timestamp >= a.created_at
+      join pdfnest_reporting.analytics_activity e on e.user_id = a.id::text and e.happened_at >= a.created_at
       join action_names n on n.raw = e.action
-      where e.status in ('OK','SUCCESS') and e.timestamp < greatest(end_at,(today+1)::timestamptz)
+      where e.happened_at < greatest(end_at,(today+1)::timestamptz)
     ),
     activity_days as materialized (select distinct user_id, day from events),
     uploads as materialized (
