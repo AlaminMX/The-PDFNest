@@ -57,7 +57,7 @@ export function downloadAnalyticsCsv(filename: string, columns: string[], rows: 
   const csv = [columns, ...rows].map((row) => row.map((value) => {
     let text = value === null ? "" : String(value);
     // Spreadsheet apps can execute formula-like strings in CSV cells.
-    if (typeof value === "string" && /^[\s\u0000-\u001f]*[=+@-]/.test(text)) text = "'" + text;
+    if (typeof value === "string" && /^[\s\p{Cc}]*[=+@-]/u.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }).join(",")).join("\r\n");
   const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
