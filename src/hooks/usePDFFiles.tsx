@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { logActivity } from "@/lib/sessionLogger";
 import { uploadManager, UploadItem } from "@/lib/uploadManager";
 import { cachePDF, getCachedPDF, getAllCachedIds, removeCachedPDF, isOffline, saveFileListForOffline, getOfflineFileList, type OfflineFileMetadata } from "@/lib/offlineStorage";
-import { getThumbnailSignedUrl } from "@/lib/pdfThumbnails";
+
 
 export interface PDFFile {
   id: string;
@@ -32,10 +32,10 @@ export function usePDFFiles(userId: string | undefined) {
   const [files, setFiles] = useState<PDFFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
+  const [isUsingOfflineFiles, setIsUsingOfflineFiles] = useState(false);
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
-  const [cachedIds, setCachedIds] = useState<Set<string>>(new Set());
   const pageRef = useRef(0);
-  const allLoadedRef = useRef(false);
+  const activeLoad = useRef<AbortController | null>(null);
 
   // Subscribe to upload manager
   useEffect(() => {
@@ -50,112 +50,123 @@ export function usePDFFiles(userId: string | undefined) {
     return unsub;
   }, [userId]);
 
-  // Load cached IDs on mount
-  useEffect(() => {
-    getAllCachedIds().then(setCachedIds);
-  }, []);
-
-  const loadFiles = useCallback(async (page: number, append: boolean = false) => {
+  const loadFiles = useCallback(async (page: number, append = false) => {
     if (!userId) return;
-
-    // If offline, load from cached metadata
-    if (isOffline()) {
-      const offlineFiles = getOfflineFileList(userId);
-      const filesWithOfflineFlag: PDFFile[] = offlineFiles
-        .filter((f) => cachedIds.has(f.id))
-        .map((f) => ({
-          ...f,
-          url: undefined,
-          isOfflineAvailable: true,
-        }));
-      setFiles(filesWithOfflineFlag);
+    activeLoad.current?.abort();
+    const controller = new AbortController();
+    activeLoad.current = controller;
+    const isCurrent = () => activeLoad.current === controller;
+    const cachedIds = await getAllCachedIds();
+    if (!isCurrent() || controller.signal.aborted) return;
+    const savedMetadata = getOfflineFileList(userId);
+    const offlineFiles = savedMetadata.filter((file) => cachedIds.has(file.id));
+    const showOfflineFiles = () => {
+      setIsUsingOfflineFiles(true);
+      setFiles(offlineFiles.map((file) => ({ ...file, thumbnail_url: null, isOfflineAvailable: true })));
       setHasMore(false);
+    };
+
+    if (isOffline()) {
+      showOfflineFiles();
       setLoading(false);
       return;
     }
 
+    if (!append && offlineFiles.length) {
+      setFiles((current) => current.length ? current : offlineFiles.map((file) => ({
+        ...file, thumbnail_url: null, isOfflineAvailable: true,
+      })));
+      setHasMore(false);
+      setLoading(false);
+    }
+
+    const timeout = window.setTimeout(() => controller.abort(), 8_000);
     try {
       const from = page * PAGE_SIZE;
-      const to = from + PAGE_SIZE - 1;
-
       const { data, error } = await supabase
         .from("pdf_files")
         .select("*")
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
-        .range(from, to);
+        .range(from, from + PAGE_SIZE - 1)
+        .abortSignal(controller.signal);
 
+      if (!isCurrent()) return;
       if (error) throw error;
 
-      const records = data || [];
-      const moreAvailable = records.length === PAGE_SIZE;
-      setHasMore(moreAvailable);
+      const records = data ?? [];
+      setIsUsingOfflineFiles(false);
 
-      // Get signed URLs in parallel
-      const filesWithUrls = await Promise.all(
-        records.map(async (file) => {
-          const [{ data: urlData }, thumbnailUrl] = await Promise.all([
-            supabase.storage.from("pdfs").createSignedUrl(file.storage_path, 3600),
-            getThumbnailSignedUrl(file.thumbnail_url),
-          ]);
+      const metadata = records.map((file) => ({
+        ...file, thumbnail_url: null, isOfflineAvailable: cachedIds.has(file.id),
+      }));
+      setFiles((previous) => {
+        const byId = new Map((append ? previous : []).map((file) => [file.id, file]));
+        for (const file of metadata) byId.set(file.id, file);
+        return [...byId.values()];
+      });
+      const persisted = new Map((append ? savedMetadata : offlineFiles).map((file) => [file.id, file]));
+      for (const file of records) persisted.set(file.id, file);
+      saveFileListForOffline(userId, [...persisted.values()]);
 
-          return {
-            ...file,
-            url: urlData?.signedUrl,
-            thumbnail_url: thumbnailUrl,
-            isOfflineAvailable: cachedIds.has(file.id),
-          };
-        })
-      );
-
-      if (append) {
-        setFiles((prev) => {
-          const combined = [...prev, ...filesWithUrls];
-          // Persist metadata for offline use
-          saveFileListForOffline(userId, combined.map(({ url, isOfflineAvailable, ...rest }) => rest));
-          return combined;
-        });
-      } else {
-        setFiles(filesWithUrls);
-        // Persist metadata for offline use
-        saveFileListForOffline(userId, filesWithUrls.map(({ url, isOfflineAvailable, ...rest }) => rest));
-      }
-    } catch (error: any) {
-      if (!isOffline()) {
-        toast.error("Failed to load files");
-      } else {
-        // Fallback to offline list on network error
-        const offlineFiles = getOfflineFileList(userId);
-        const filesWithOfflineFlag: PDFFile[] = offlineFiles
-          .filter((f) => cachedIds.has(f.id))
-          .map((f) => ({
-            ...f,
-            url: undefined,
-            isOfflineAvailable: true,
-          }));
-        setFiles(filesWithOfflineFlag);
-        setHasMore(false);
+      const paths = records.flatMap((file) => file.thumbnail_url ? [file.thumbnail_url] : []);
+      const linkTimeout = new Promise<null>((resolve) => {
+        if (controller.signal.aborted) resolve(null);
+        else controller.signal.addEventListener("abort", () => resolve(null), { once: true });
+      });
+      const attachLinks = async (bucket: "pdfs" | "pdf-thumbnails", keys: string[]) => {
+        if (!keys.length) return;
+        const result = await Promise.race([
+          supabase.storage.from(bucket).createSignedUrls(keys, 3600),
+          linkTimeout,
+        ]);
+        if (!isCurrent() || !result?.data) return;
+        const byPath = new Map(result.data.map((entry) => [entry.path, entry.signedUrl]));
+        const batch = new Map(records.map((file) => [file.id, file]));
+        setFiles((previous) => previous.map((file) => {
+          const record = batch.get(file.id);
+          if (!record) return file;
+          return bucket === "pdfs" ? { ...file, url: byPath.get(record.storage_path) ?? file.url }
+            : { ...file, thumbnail_url: byPath.get(record.thumbnail_url) ?? file.thumbnail_url };
+        }));
+      };
+      await Promise.all([
+        attachLinks("pdfs", records.map((file) => file.storage_path)),
+        attachLinks("pdf-thumbnails", paths),
+      ]);
+      if (isCurrent()) setHasMore(records.length === PAGE_SIZE);
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (!append && (offlineFiles.length || isOffline())) showOfflineFiles();
+      else {
+        if (append) pageRef.current = Math.max(0, page - 1);
+        toast.error("Could not load files. Check your connection and try again.");
       }
       console.error("Error loading files:", error);
     } finally {
-      setLoading(false);
+      window.clearTimeout(timeout);
+      if (isCurrent()) setLoading(false);
     }
-  }, [userId, cachedIds]);
+  }, [userId]);
 
   const resetAndLoad = useCallback(async () => {
     pageRef.current = 0;
-    allLoadedRef.current = false;
     setHasMore(true);
     await loadFiles(0, false);
   }, [loadFiles]);
 
   // Initial load
   useEffect(() => {
-    if (userId) {
-      pageRef.current = 0;
-      loadFiles(0, false);
-    }
-  }, [userId, loadFiles]);
+    if (!userId) return;
+    void resetAndLoad();
+    const reconnect = () => { void resetAndLoad(); };
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.removeEventListener("online", reconnect);
+      activeLoad.current?.abort();
+      activeLoad.current = null;
+    };
+  }, [userId, resetAndLoad]);
 
   const loadMore = useCallback(async () => {
     if (!hasMore || loading) return;
@@ -179,7 +190,6 @@ export function usePDFFiles(userId: string | undefined) {
       const existing = await getCachedPDF(fileId);
       if (existing) {
         // Already cached - make sure UI reflects it
-        setCachedIds((prev) => new Set(prev).add(fileId));
         setFiles((prev) =>
           prev.map((f) =>
             f.id === fileId ? { ...f, isOfflineAvailable: true } : f
@@ -198,7 +208,6 @@ export function usePDFFiles(userId: string | undefined) {
         throw new Error("Verification failed: file not found in offline cache");
       }
 
-      setCachedIds((prev) => new Set(prev).add(fileId));
       setFiles((prev) =>
         prev.map((f) =>
           f.id === fileId ? { ...f, isOfflineAvailable: true } : f
@@ -253,11 +262,6 @@ export function usePDFFiles(userId: string | undefined) {
 
       // Remove from offline cache
       await removeCachedPDF(fileId);
-      setCachedIds((prev) => {
-        const next = new Set(prev);
-        next.delete(fileId);
-        return next;
-      });
 
       // Remove from local state immediately
       setFiles((prev) => prev.filter((f) => f.id !== fileId));
@@ -360,6 +364,7 @@ export function usePDFFiles(userId: string | undefined) {
   };
 
   return {
+    isUsingOfflineFiles,
     files,
     loading,
     hasMore,

@@ -541,7 +541,7 @@ export default function Index() {
   const [notifUnread, setNotifUnread] = useState(0);
   const { isAdmin } = useAdminStatus();
   const { isRep, loading: repLoading } = useRepStatus();
-  const { files, loading: filesLoading, uploadFile, deleteFile, updateFileCategory, renameFile, toggleFavorite, uploadProgress, cancelUpload, retryUpload, refreshFiles, hasMore, loadMore, cacheForOffline } = usePDFFiles(user?.id);
+  const { files, isUsingOfflineFiles, loading: filesLoading, uploadFile, deleteFile, updateFileCategory, renameFile, toggleFavorite, uploadProgress, cancelUpload, retryUpload, refreshFiles, hasMore, loadMore, cacheForOffline } = usePDFFiles(user?.id);
   const { categories, addCategory, deleteCategory } = useCategories(user?.id);
   const { downloads, downloadFile, downloadMultiple, cancelDownload, clearCompleted } = useDownloadManager();
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -959,10 +959,10 @@ export default function Index() {
         
         <main className="flex-1 flex flex-col w-full min-w-0">
           <AdminBannerDisplay />
-          {!isOnline &&
+          {(!isOnline || isUsingOfflineFiles) &&
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <p className="text-sm text-amber-700 dark:text-amber-300">You're offline — only cached PDFs are available</p>
+              <p className="text-sm text-amber-700 dark:text-amber-300">Showing PDFs saved on this device. Other files need a connection.</p>
             </div>
           }
           <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -1206,7 +1206,7 @@ export default function Index() {
                         <div className="flex-shrink-0">
                           <div className="w-10 h-12 bg-gradient-to-br from-primary/20 to-primary/5 rounded-lg flex items-center justify-center border border-primary/20 shadow-sm overflow-hidden">
                             {file.thumbnail_url ? (
-                              <img src={file.thumbnail_url} alt={file.name} className="w-full h-full object-cover object-top" />
+                              <img loading="lazy" decoding="async" src={file.thumbnail_url} alt={file.name} className="w-full h-full object-cover object-top" />
                             ) : (
                               <FileText className="w-5 h-5 text-primary" />
                             )}
@@ -1420,6 +1420,8 @@ export default function Index() {
                       <div className="relative aspect-[3/4] w-full overflow-hidden rounded-lg bg-gradient-to-br from-primary/20 via-primary/10 to-primary/5 border border-primary/20 shadow-sm">
                         {file.thumbnail_url ? (
                           <img
+                            loading="lazy"
+                            decoding="async"
                             src={file.thumbnail_url}
                             alt={file.name}
                             className="w-full h-full object-cover object-top"
@@ -1446,6 +1448,7 @@ export default function Index() {
                           size="sm"
                           variant="secondary"
                           onClick={() => handleOpenPreview(file)}
+                          aria-label="Preview PDF"
                           className="h-8 w-8 p-0">
                           
                             <FileText className="w-4 h-4" />

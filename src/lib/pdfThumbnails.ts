@@ -1,10 +1,11 @@
-import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
-import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { supabase } from "@/integrations/supabase/client";
 
-pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-
 export async function renderPdfFirstPageThumbnail(file: File, maxWidth = 420): Promise<Blob> {
+  const [pdfjs, { default: workerUrl }] = await Promise.all([
+    import("pdfjs-dist/legacy/build/pdf.mjs"),
+    import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
   const data = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
   try {

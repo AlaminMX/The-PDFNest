@@ -18,8 +18,37 @@ export function ProtectedRoute({
   const [userId, setUserId] = useState<string | null>();
 
   const onboarding = useQuery({
-    queryKey: ["onboarding-complete", userId],
-    queryFn: () => hasCompletedOnboarding(userId!),
+    queryKey: ["onboarding-complete", userId, /^\/dashboard\/?$/.test(pathname) ? "library" : "online"],
+    queryFn: async ({ signal }) => {
+      const isLibrary = pathname === "/dashboard" || pathname === "/dashboard/";
+      const cacheKey = `pdfnest:library-setup:${userId}`;
+      let verifiedBefore = false;
+      try { verifiedBefore = localStorage.getItem(cacheKey) === "true"; } catch { /* optional storage */ }
+      if (isLibrary && verifiedBefore && !navigator.onLine) return true;
+
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      const timeout = window.setTimeout(cancel, 6_000);
+      signal.addEventListener("abort", cancel, { once: true });
+      try {
+        const completed = await hasCompletedOnboarding(userId!, controller.signal);
+        try {
+          if (completed) localStorage.setItem(cacheKey, "true");
+          else localStorage.removeItem(cacheKey);
+        } catch { /* optional storage */ }
+        return completed;
+      } catch (error) {
+        if (isLibrary && verifiedBefore && !signal.aborted && (controller.signal.aborted || !navigator.onLine ||
+            (typeof error === "object" && error !== null && "code" in error && error.code === ""))) return true;
+        throw error;
+      } finally {
+        window.clearTimeout(timeout);
+        signal.removeEventListener("abort", cancel);
+      }
+    },
+    networkMode: "always",
+    retry: false,
+    refetchOnReconnect: "always",
     enabled: requireOnboarding && Boolean(userId),
   });
 

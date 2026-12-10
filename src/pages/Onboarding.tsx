@@ -65,7 +65,8 @@ export default function Onboarding() {
         if (profileError) throw profileError;
         if (cancelled) return;
         if (profile.onboarding_complete) {
-          queryClient.setQueryData(["onboarding-complete", id], true);
+          queryClient.setQueryData(["onboarding-complete", id, "online"], true);
+          queryClient.setQueryData(["onboarding-complete", id, "library"], true);
           navigate(takePostLoginDestination(), { replace: true });
           return;
         }
@@ -149,7 +150,8 @@ export default function Onboarding() {
         .select("id")
         .single();
       if (error) throw error;
-      queryClient.setQueryData(["onboarding-complete", userId], true);
+      queryClient.setQueryData(["onboarding-complete", userId, "online"], true);
+      queryClient.setQueryData(["onboarding-complete", userId, "library"], true);
       setShowComplete(true);
     } catch (e: any) {
       toast.error(e.message || "Could not save preferences");

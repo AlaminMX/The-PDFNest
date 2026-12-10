@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { readFile } from "node:fs/promises";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 
@@ -13,6 +14,26 @@ function tileMediaProxy(mode: string) {
       rewrite: (requestPath: string) => requestPath.replace(/^\/media/, "/storage/v1/object/public/avatars"),
     },
   } : undefined;
+}
+
+// Match Vite's generated graph so a new install downloads the shell and offline
+// library without warming unrelated routes or optional tools in the background.
+async function offlinePrecache(entries: { url: string; revision?: string | null }[]) {
+  type Chunk = { file: string; css?: string[]; imports?: string[]; assets?: string[] };
+  const chunks = JSON.parse(await readFile("dist/.vite/manifest.json", "utf8")) as Record<string, Chunk>;
+  const files = new Set(["index.html", "favicon.ico", "robots.txt", "pdfnest-logo.png"]);
+  const visited = new Set<string>();
+  const include = (key: string) => {
+    if (visited.has(key)) return;
+    visited.add(key);
+    const chunk = chunks[key];
+    if (!chunk) throw new Error(`Missing offline entry in Vite manifest: ${key}`);
+    for (const file of [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])]) files.add(file);
+    chunk.imports?.forEach(include);
+  };
+  ["index.html", "src/pages/Index.tsx", "src/components/PdfReadingViewer.tsx"].forEach(include);
+  return { manifest: entries.filter(({ url }) =>
+    files.has(url) || url.startsWith("faculty-backgrounds/") || /^assets\/pdf\.worker.*\.mjs$/.test(url)) };
 }
 
 // https://vitejs.dev/config/
@@ -58,64 +79,42 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         cleanupOutdatedCaches: true,
-        globPatterns: ["**/*.{js,mjs,css,html}"],
+        globPatterns: ["**/*.{js,mjs,css,html}", "faculty-backgrounds/*.webp", "pdfnest-logo.png"],
+        manifestTransforms: [offlinePrecache],
         skipWaiting: true,
         navigateFallbackDenylist: [/^\/~oauth/],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
-            // Cache PDF files from Supabase storage for offline access
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/sign\/pdfs\/.*/i,
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/[^/]+-[A-Za-z0-9_-]+\.(?:js|mjs|css)$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
-              cacheName: "pdf-files-cache",
-              expiration: {
-                maxEntries: 50,
-                maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-              matchOptions: {
-                ignoreSearch: false,
-              },
+              cacheName: "pdfnest-versioned-assets",
+              expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
             },
           },
           {
-            // Cache PDF thumbnails
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/sign\/pdf-thumbnails\/.*/i,
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/media\/tile-assets\/(faculty|department)\/[a-f0-9-]+\.webp$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
-              cacheName: "pdf-thumbnails-cache",
-              expiration: {
-                maxEntries: 100,
-                maxAgeSeconds: 30 * 24 * 60 * 60,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
+              cacheName: "pdfnest-public-tile-images",
+              expiration: { maxEntries: 60, maxAgeSeconds: 30 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] },
             },
           },
           {
-            // Cache school_pdfs signed URLs (AFIT lecture notes)
-            urlPattern: /^https:\/\/.*\.supabase\.co\/storage\/v1\/object\/sign\/school_pdfs\/.*/i,
-            handler: "CacheFirst",
-            options: {
-              cacheName: "school-pdfs-cache",
-              expiration: {
-                maxEntries: 80,
-                maxAgeSeconds: 7 * 24 * 60 * 60, // 7 days
-              },
-              cacheableResponse: { statuses: [0, 200] },
+            // Only anonymous catalog responses can share a cache across sessions.
+            urlPattern: ({ url, request }) => {
+              const authorization = request.headers.get("authorization");
+              const key = request.headers.get("apikey");
+              return url.hostname.endsWith(".supabase.co") &&
+                /^\/rest\/v1\/(faculties|departments|courses)$/.test(url.pathname) &&
+                (!authorization || (!!key && authorization === "Bearer " + key));
             },
-          },
-          {
-            // NetworkFirst for Supabase REST API (faculties, departments, courses)
-            // Falls back to cache when offline / weak network
-            urlPattern: /^https:\/\/.*\.supabase\.co\/rest\/v1\/(faculties|departments|courses).*/i,
             handler: "NetworkFirst",
             options: {
-              cacheName: "supabase-rest-cache",
+              cacheName: "pdfnest-anonymous-catalog",
               networkTimeoutSeconds: 4,
               expiration: {
                 maxEntries: 60,
@@ -129,6 +128,7 @@ export default defineConfig(({ mode }) => ({
     }),
   ].filter(Boolean),
   build: {
+    manifest: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
