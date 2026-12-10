@@ -61,7 +61,7 @@ export default function PQFiles() {
         toast.error("Failed to download");
         return;
       }
-      if (await downloadFile(source.url, `${title}.pdf`, source.headers)) {
+      if (await downloadFile(source.url, `${title}.pdf`, source.headers, true)) {
         void logActivity("download_pdf", { title, courseCode });
       }
     });

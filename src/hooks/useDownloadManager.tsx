@@ -1,3 +1,4 @@
+import { prepareInstitutionalDownload } from "@/lib/institutionalPdfDownload";
 import { useState, useCallback, useRef } from "react";
 
 export interface DownloadItem {
@@ -24,7 +25,7 @@ export function useDownloadManager() {
     });
   }, []);
 
-  const downloadFile = useCallback(async (url: string, fileName: string, headers?: Record<string, string>): Promise<boolean> => {
+  const downloadFile = useCallback(async (url: string, fileName: string, headers?: Record<string, string>, institutional = false): Promise<boolean> => {
     const id = `${fileName}-${Date.now()}`;
     
     // Add to download queue
@@ -77,12 +78,13 @@ export function useDownloadManager() {
         }
       };
 
-      xhr.onload = () => {
+      xhr.onload = async () => {
         if (xhr.status >= 200 && xhr.status < 300 && xhr.response instanceof Blob && xhr.response.size > 0) {
-          updateDownload(id, { progress: 100, status: "complete" });
+
           
           // Trigger actual download
-          const blob = xhr.response;
+          const blob = institutional ? await prepareInstitutionalDownload(xhr.response) : xhr.response;
+          updateDownload(id, { progress: 100, status: "complete" });
           const blobUrl = URL.createObjectURL(blob);
           const link = document.createElement("a");
           link.href = blobUrl;
@@ -148,7 +150,7 @@ export function useDownloadManager() {
   }, []);
 
   const downloadMultiple = useCallback(async (
-    files: { url: string; fileName: string; headers?: Record<string, string>; onComplete?: () => void }[],
+    files: { url: string; fileName: string; headers?: Record<string, string>; institutional?: boolean; onComplete?: () => void }[],
     concurrency: number = 3
   ): Promise<void> => {
     const queue = [...files];
@@ -158,7 +160,7 @@ export function useDownloadManager() {
       if (queue.length === 0) return;
       
       const file = queue.shift()!;
-      if (await downloadFile(file.url, file.fileName, file.headers)) file.onComplete?.();
+      if (await downloadFile(file.url, file.fileName, file.headers, file.institutional)) file.onComplete?.();
       // Add delay between downloads to prevent browser blocking
       await new Promise(resolve => setTimeout(resolve, 500));
       await processNext();

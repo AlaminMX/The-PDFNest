@@ -1,3 +1,4 @@
+import { prepareInstitutionalDownload } from "@/lib/institutionalPdfDownload";
 import { logActivity } from "@/lib/activityLogger";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -268,7 +269,7 @@ export default function StandaloneDocuments() {
       const { data, error } = await supabase.storage.from("school_pdfs").download(document.file_path);
       if (error || !data) throw error || new Error("Could not prepare download");
       if (!data.size) throw new Error("Empty download");
-      const url = URL.createObjectURL(data);
+      const url = URL.createObjectURL(await prepareInstitutionalDownload(data));
       const fileName = document.title.toLowerCase().endsWith(".pdf") ? document.title : `${document.title}.pdf`;
       const a = window.document.createElement("a");
       a.href = url;
@@ -276,7 +277,7 @@ export default function StandaloneDocuments() {
       window.document.body.appendChild(a);
       a.click();
       window.document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Download started");
       void logActivity("download_pdf", { title: document.title });
     } catch (err) {
