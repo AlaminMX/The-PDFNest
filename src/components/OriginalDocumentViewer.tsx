@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { DocumentReadingAttribution } from "@/components/DocumentReadingAttribution";
 import { revokeStorageObjectUrl } from "@/lib/privateStoragePreview";
 
 interface Props {
@@ -11,10 +10,9 @@ interface Props {
   pdfHeaders?: Record<string, string>;
   fileName: string;
   extension: string;
-  documentSource?: "institutional" | "personal";
 }
 
-export function OriginalDocumentViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, extension, documentSource }: Props) {
+export function OriginalDocumentViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, extension }: Props) {
   const isImage = ["jpeg", "jpg", "png", "webp"].includes(extension);
   const [preview, setPreview] = useState<{ source: string; url: string } | null>(null);
   const [error, setError] = useState(false);
@@ -75,7 +73,6 @@ export function OriginalDocumentViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fi
           : !error && <p role="status" className="text-sm text-muted-foreground">Loading image…</p>)}
         {error && <p role="alert" className="text-sm text-destructive">Could not open the original file.</p>}
         <DialogFooter className="gap-2 sm:justify-between sm:items-center">
-          {documentSource === "institutional" && <DocumentReadingAttribution />}
           <Button onClick={() => void downloadOriginal()} disabled={downloading || !pdfUrl}>
             {downloading ? "Downloading…" : "Download original"}
           </Button>

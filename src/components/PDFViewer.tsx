@@ -23,7 +23,7 @@ import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { getCachedPDF } from "@/lib/offlineStorage";
 import { hasIvoryBackground, READING_PAGE_COLORS, safeReadingLink, supportsReadingColors } from "@/lib/pdfReadingTheme";
-import { DocumentReadingAttribution } from "@/components/DocumentReadingAttribution";
+import { prepareInstitutionalDownload } from "@/lib/institutionalPdfDownload";
 import { OriginalDocumentViewer } from "@/components/OriginalDocumentViewer";
 import "./pdfReadingLayers.css";
 
@@ -355,6 +355,7 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
         blob = await response.blob();
       }
       if (!blob.size) throw new Error("Empty download");
+      if (documentSource === "institutional") blob = await prepareInstitutionalDownload(blob);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -509,7 +510,6 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
                     <span className="text-xs text-muted-foreground" role="status">Original colors preserved on this page</span>
                   )}
                 </div>
-                {documentSource === "institutional" && <DocumentReadingAttribution />}
               </div>
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="icon" className="h-9 w-9" onClick={handlePrevPage} aria-label="Previous page" disabled={currentPage <= 1}>

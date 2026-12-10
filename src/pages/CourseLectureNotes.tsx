@@ -167,7 +167,7 @@ function CourseLectureNotesContent() {
       try {
         const source = await getAuthenticatedFileSource(filePath);
         if (source) {
-          if (await downloadFile(source.url, `${title}.pdf`, source.headers)) {
+          if (await downloadFile(source.url, `${title}.pdf`, source.headers, true)) {
             void logActivity("download_pdf", { title, courseCode });
           }
         } else {
@@ -186,7 +186,7 @@ function CourseLectureNotesContent() {
     
     toast.info(`Starting download of ${selectedList.length} files...`);
     
-    const filesToDownload: { url: string; headers: Record<string, string>; fileName: string; onComplete: () => void }[] = [];
+    const filesToDownload: { url: string; headers: Record<string, string>; fileName: string; institutional: boolean; onComplete: () => void }[] = [];
     try {
       for (const note of selectedList) {
         const source = await getAuthenticatedFileSource(note.file_path);
@@ -195,6 +195,7 @@ function CourseLectureNotesContent() {
             url: source.url,
             headers: source.headers,
             fileName: `${note.title}.pdf`,
+            institutional: true,
             onComplete: () => { void logActivity("download_pdf", { title: note.title, courseCode }); },
           });
         }
