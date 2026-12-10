@@ -1,11 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export async function hasCompletedOnboarding(userId: string) {
-  const { data, error } = await supabase
+export async function hasCompletedOnboarding(userId: string, signal?: AbortSignal) {
+  const query = supabase
     .from("profiles")
     .select("onboarding_complete")
-    .eq("id", userId)
-    .maybeSingle();
+    .eq("id", userId);
+  if (signal) query.abortSignal(signal);
+  const { data, error } = await query.maybeSingle();
 
   if (error) throw error;
   return data?.onboarding_complete === true;
