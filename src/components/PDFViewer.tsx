@@ -1,5 +1,5 @@
 import { logActivity } from "@/lib/activityLogger";
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, type TouchEvent } from "react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -80,6 +80,7 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
   
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const swipeStart = useRef<{ x: number; y: number; id: number; time: number } | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const renderTaskRef = useRef<pdfjs.RenderTask | null>(null);
   const textLayerRef = useRef<HTMLDivElement>(null);
@@ -314,12 +315,37 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
     }
   };
 
-  const handlePrevPage = () => {
-    if (currentPage > 1) setCurrentPage(prev => prev - 1);
+  useEffect(() => {
+    containerRef.current?.scrollTo({ top: 0, left: 0 });
+  }, [currentPage]);
+
+  const changePage = (direction: -1 | 1) => {
+    setCurrentPage((page) => Math.max(1, Math.min(totalPages, page + direction)));
   };
 
-  const handleNextPage = () => {
-    if (currentPage < totalPages) setCurrentPage(prev => prev + 1);
+  const startPageSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const surface = event.currentTarget;
+    const blocked = loading || !!error || totalPages < 2 || event.touches.length !== 1 ||
+      surface.scrollWidth > surface.clientWidth + 1 ||
+      (event.target instanceof Element && !!event.target.closest("a, button"));
+    const touch = event.touches[0];
+    swipeStart.current = blocked ? null : {
+      x: touch.clientX, y: touch.clientY, id: touch.identifier, time: event.timeStamp,
+    };
+  };
+
+  const endPageSwipe = (event: TouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || event.touches.length || event.timeStamp - start.time > 700 || window.getSelection()?.type === "Range") return;
+    const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id);
+    if (!touch) return;
+
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) >= 55 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      changePage(dx < 0 ? 1 : -1);
+    }
   };
 
   const handleZoomIn = () => setScale(prev => Math.min(prev + 0.25, 3));
@@ -442,7 +468,14 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
         </div>
 
         {/* Content */}
-        <div ref={containerRef} className="min-h-0 flex-1 overflow-auto bg-muted/30 flex flex-col py-4">
+        <div
+          ref={containerRef}
+          className="min-h-0 flex-1 overflow-auto overscroll-x-contain bg-muted/30 flex flex-col py-4"
+          style={{ touchAction: scale <= 1 ? "pan-y pinch-zoom" : undefined }}
+          onTouchStart={startPageSwipe}
+          onTouchEnd={endPageSwipe}
+          onTouchCancel={() => { swipeStart.current = null; }}
+        >
           {loading ? (
             <div className="mx-auto flex flex-col items-center justify-center flex-1 gap-4 px-4 w-full max-w-md">
               {/* Skeleton placeholder */}
@@ -479,7 +512,7 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
           ) : (
             <div className="relative mx-auto w-max shrink-0">
               {rendering && (
-                <div className="absolute inset-0 flex items-center justify-center bg-background/50 z-10">
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/50 z-10">
                   <Loader2 className="h-6 w-6 animate-spin text-primary" />
                 </div>
               )}
@@ -512,13 +545,13 @@ function PdfReadingViewer({ isOpen, onClose, pdfUrl, pdfHeaders, fileName, fileS
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handlePrevPage} aria-label="Previous page" disabled={currentPage <= 1}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => changePage(-1)} aria-label="Previous page" disabled={currentPage <= 1}>
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <span className="text-sm font-medium min-w-[80px] text-center">
+                <span className="text-sm font-medium min-w-[80px] text-center" aria-live="polite">
                   {currentPage} / {totalPages}
                 </span>
-                <Button variant="outline" size="icon" className="h-9 w-9" onClick={handleNextPage} aria-label="Next page" disabled={currentPage >= totalPages}>
+                <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => changePage(1)} aria-label="Next page" disabled={currentPage >= totalPages}>
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
