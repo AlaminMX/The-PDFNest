@@ -78,9 +78,10 @@ export default function Auth() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  const authMode = searchParams.get("mode");
   const isFirstTimeVisitor = !localStorage.getItem("hasVisitedBefore");
   const [isLogin, setIsLogin] = useState(() =>
-    searchParams.get("mode") === "signin" ? true : !isFirstTimeVisitor,
+    authMode === "signin" || (authMode !== "signup" && !isFirstTimeVisitor),
   );
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [isEmailVerificationSent, setIsEmailVerificationSent] = useState(false);
@@ -115,7 +116,8 @@ export default function Auth() {
   }, [resendCooldown]);
 
   useEffect(() => {
-    if (searchParams.get("mode") === "signin") setIsLogin(true);
+    const mode = searchParams.get("mode");
+    if (mode === "signin" || mode === "signup") setIsLogin(mode === "signin");
     localStorage.setItem("hasVisitedBefore", "true");
 
     supabase.auth.getSession().then(({ data: { session } }) => {

@@ -51,29 +51,29 @@ function Nav() {
           : "bg-transparent"
       }`}
     >
-      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2">
+      <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-1">
+        <Link to="/" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <img
             src="/pdfnest-logo.png"
-            alt="PDFNest"
+            alt=""
             className="h-7 w-7 rounded-md"
           />
           <span className="font-bold text-base tracking-tight text-foreground">
             PDFNest
           </span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
           <ThemeToggle />
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="hidden sm:inline-flex text-sm"
+            className="h-11 px-2 text-sm sm:h-9 sm:px-3"
           >
             <Link to="/auth?mode=signin">Log In</Link>
           </Button>
-          <Button asChild size="sm" className="rounded-lg text-sm px-4">
-            <Link to="/auth">Get Started</Link>
+          <Button asChild size="sm" className="h-11 rounded-lg px-2.5 text-sm sm:h-9 sm:px-4">
+            <Link to="/auth?mode=signup">Get Started</Link>
           </Button>
         </div>
       </div>
