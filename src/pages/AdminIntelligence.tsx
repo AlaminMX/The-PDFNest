@@ -12,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDepartments } from "@/hooks/useDepartments";
 import { supabase } from "@/integrations/supabase/client";
-import { downloadAnalyticsCsv, lagosToday, percentChange, shiftDay, startOfTrailingYear, type AnalyticsReport, type Grain } from "@/lib/adminIntelligence";
+import { useAdminActiveUsers } from "@/hooks/useAdminActiveUsers";
+import { activeUserDefinition, activeUserMetrics, downloadReport, downloadAnalyticsCsv, lagosToday, percentChange, shiftDay, startOfTrailingYear, type AnalyticsReport, type Grain } from "@/lib/adminIntelligence";
 
 const number = new Intl.NumberFormat("en-NG");
 const display = (value: number | null) => value === null ? "Unavailable" : number.format(value);
@@ -200,9 +201,7 @@ function Reports({ report }: { report: AnalyticsReport }) {
     ["New today", users.today, "Sign-ups since midnight in Lagos."],
     ["New this week", users.week, "Sign-ups since Monday in Lagos."],
     ["New this month", users.month, "Sign-ups since the first of the month."],
-    ["DAU", currentWindowValue(active.daily), "Distinct accounts with recorded activity today."],
-    ["WAU", currentWindowValue(active.weekly), "Distinct active accounts over seven calendar days."],
-    ["MAU", currentWindowValue(active.monthly), "Distinct active accounts over 30 calendar days."],
+    ...activeUserMetrics.map(([key, label, detail]): [string, number | null, string] => [label, active?.[key] ?? null, detail]),
     ["Inactive users", unavailable(segments.inactive), "Accounts with no recorded activity in the selected period."],
     ["Recorded activities", unavailable(segments.activities), "Recognized successful activity events in the selected period."],
     ["Activities per active user", hasPeriodActivityCoverage && segments.active ? (segments.activities / segments.active).toFixed(1) : null, "Selected period."],
@@ -243,6 +242,7 @@ function Reports({ report }: { report: AnalyticsReport }) {
           <TabsTrigger value={value} key={value}>{label}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="overview" className="space-y-4">
+        <p className="text-xs text-muted-foreground">{activeUserDefinition} The department and level filters apply to these counts.</p>
         <MetricGrid metrics={metricRows} />
         <Button variant="outline" onClick={() => exportReport("overview")}><Download className="mr-2 h-4 w-4" />Export overview CSV</Button>
       </TabsContent>
@@ -365,6 +365,7 @@ export default function AdminIntelligence() {
       return data as unknown as AnalyticsReport;
     },
   });
+  const activeUsers = useAdminActiveUsers(valid, department, level);
   const availableLevels = report.data?.available_levels ?? (level ? [Number(level)] : []);
   const coverage = report.data?.coverage_start;
 
@@ -402,7 +403,7 @@ export default function AdminIntelligence() {
               <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
             </select>
           </label>
-          <Button className="self-end" variant="outline" disabled={!valid || report.isFetching} onClick={() => void report.refetch()}>
+          <Button className="self-end" variant="outline" disabled={!valid || report.isFetching} onClick={() => { void report.refetch(); void activeUsers.refetch(); }}>
             <RefreshCw className="mr-2 h-4 w-4" />Refresh report
           </Button>
           {preset === "custom" && <>
@@ -425,7 +426,23 @@ export default function AdminIntelligence() {
               ? `Earliest recorded activity: ${coverage}. Older activity is unavailable and counts reflect recorded coverage.`
               : "Recorded activity is unavailable."}
           </p>
-          <Reports report={report.data} />
+          <Button variant="outline" disabled={report.isFetching || activeUsers.isPending || activeUsers.isFetching} onClick={() => {
+            const data = report.data;
+            if (!data) return;
+            const exportData = {
+              ...data,
+              active_windows: activeUsers.data ?? null,
+              active_user_definition: activeUserDefinition,
+              filters: { department_id: department || null, level: level ? Number(level) : null, grain },
+              most_active: data.most_active.map(({ department, level, events, days }) => ({ department, level, events, days })),
+            };
+            downloadReport(`pdfnest-analytics-${start}-${end}.json`,
+              new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" }));
+          }}>
+            <Download className="mr-2 h-4 w-4" />Export full report (JSON)
+          </Button>
+          {activeUsers.isError && <p role="alert" className="text-sm text-muted-foreground">Couldn’t load active-user counts. Refresh the report to retry.</p>}
+          <Reports report={{ ...report.data, active_windows: activeUsers.data ?? null }} />
         </>}
       </main>
     </AdminShell>

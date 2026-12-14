@@ -30,7 +30,6 @@ const PasswordResetSuccess = lazy(() => import("./pages/PasswordResetSuccess"));
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
 const AdminReps = lazy(() => import("./pages/AdminReps"));
 const AdminDepartments = lazy(() => import("./pages/AdminDepartments"));
-const AdminBanners = lazy(() => import("./pages/AdminBanners"));
 const AdminCategories = lazy(() => import("./pages/AdminCategories"));
 const AdminUserDetail = lazy(() => import("./pages/AdminUserDetail"));
 const AdminIntelligence = lazy(() => import("./pages/AdminIntelligence"));
@@ -163,7 +162,6 @@ const App = () => (
                   <Route path="reps" element={<AdminReps />} />
                   <Route path="departments" element={<AdminDepartments />} />
                   <Route path="departments/:deptId/levels" element={<AdminDepartmentLevels />} />
-                  <Route path="banners" element={<AdminBanners />} />
                   <Route path="categories" element={<AdminCategories />} />
                   <Route path="activity" element={<AdminActivity />} />
                   <Route path="intelligence" element={<AdminIntelligence />} />

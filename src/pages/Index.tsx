@@ -74,7 +74,6 @@ import { SmartBottomNav } from "@/components/SmartBottomNav";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { GettingStartedChecklist } from "@/components/GettingStartedChecklist";
 import { DownloadProgress } from "@/components/DownloadProgress";
-import { AdminBannerDisplay } from "@/components/AdminBannerDisplay";
 
 function DesktopHeaderNav() {
   const baseLinkClass =
@@ -958,7 +957,6 @@ export default function Index() {
         
         
         <main className="flex-1 flex flex-col w-full min-w-0">
-          <AdminBannerDisplay />
           {(!isOnline || isUsingOfflineFiles) &&
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
