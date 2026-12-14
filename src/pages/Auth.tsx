@@ -149,11 +149,15 @@ export default function Auth() {
     return () => subscription.unsubscribe();
   }, [navigate, searchParams]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setFieldErrors({});
 
-    const result = signinSchema.safeParse({ email, password });
+    const credentials = new FormData(e.currentTarget);
+    const result = signinSchema.safeParse({
+      email: credentials.get("username"),
+      password: credentials.get("password"),
+    });
     if (!result.success) {
       const errors: Record<string, string> = {};
       for (const issue of result.error.issues) {
@@ -167,10 +171,7 @@ export default function Auth() {
 
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
+      const { error } = await supabase.auth.signInWithPassword(result.data);
       if (error) throw error;
 
       if (!rememberMe) sessionStorage.setItem("tempSession", "true");
@@ -296,6 +297,7 @@ export default function Auth() {
     setIsLogin((prev) => !prev);
     setFieldErrors({});
     setConfirmPassword("");
+    setPassword("");
   };
 
   const isGmail = email.trim().toLowerCase().endsWith("@gmail.com");
@@ -309,25 +311,12 @@ export default function Auth() {
     : isForgotPassword
       ? "Reset your password"
       : isLogin
-        ? "Welcome back"
+        ? "Sign in to PDFNest"
         : "Create your student account";
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden bg-gradient-to-br from-background via-background to-primary/5">
       <div className="absolute inset-0 bg-gradient-to-tl from-primary/10 via-transparent to-accent/10 pointer-events-none" />
-
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <motion.div
-          animate={{ x: [0, 120, 0], y: [0, -60, 0], scale: [1, 1.3, 1] }}
-          transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-32 -right-32 w-96 h-96 bg-gradient-to-br from-primary/30 to-primary/10 rounded-full blur-3xl"
-        />
-        <motion.div
-          animate={{ x: [0, -100, 0], y: [0, 100, 0], scale: [1, 1.2, 1] }}
-          transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -bottom-32 -left-32 w-[28rem] h-[28rem] bg-gradient-to-tr from-accent/40 to-primary/20 rounded-full blur-3xl"
-        />
-      </div>
 
       <div className="fixed top-4 right-4 z-10">
         <ThemeToggle />
@@ -337,13 +326,13 @@ export default function Auth() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="w-full max-w-md relative z-10"
+        className="w-full max-w-md relative z-10 pt-10 sm:pt-0"
       >
         <motion.div
           initial={{ scale: 0.9, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ delay: 0.1, duration: 0.4 }}
-          className="text-center mb-8 space-y-4"
+          className="text-center mb-5 space-y-2 sm:mb-7"
         >
           <motion.div
             whileHover={{ scale: 1.05, rotate: 5 }}
@@ -369,7 +358,7 @@ export default function Auth() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2, duration: 0.4 }}
-          className="bg-card/80 backdrop-blur-sm rounded-xl shadow-lg p-6 md:p-8 border border-border/50 space-y-6"
+          className="bg-card rounded-xl shadow-lg p-4 sm:p-6 md:p-8 border border-border/50 space-y-5"
         >
           <AnimatePresence mode="wait">
             {isEmailVerificationSent ? (
@@ -526,11 +515,10 @@ export default function Auth() {
                 </div>
               </motion.form>
             ) : (
-              <motion.form
-                key="auth-form"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
+              <form
+                key={isLogin ? "sign-in-form" : "sign-up-form"}
+                id={isLogin ? "sign-in-form" : "sign-up-form"}
+                autoComplete="on"
                 onSubmit={isLogin ? handleLogin : handleSignup}
                 className="space-y-4"
               >
@@ -540,6 +528,7 @@ export default function Auth() {
                     <Label htmlFor="fullName">Full Name</Label>
                     <Input
                       id="fullName"
+                      name="name"
                       type="text"
                       placeholder="e.g. Alex Johnson"
                       value={fullName}
@@ -563,9 +552,16 @@ export default function Auth() {
                   <Label htmlFor="email">Email</Label>
                   <Input
                     id="email"
+                    name={isLogin ? "username" : "email"}
                     type="email"
-                    placeholder="your@email.com"
-                    value={email}
+                    inputMode="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="you@example.com"
+                    value={isLogin ? undefined : email}
+                    defaultValue={isLogin ? email : undefined}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (fieldErrors.email) {
@@ -574,10 +570,10 @@ export default function Auth() {
                     }}
                     required
                     disabled={loading}
-                    autoComplete="email"
+                    autoComplete={isLogin ? "username" : "email"}
                   />
                   {fieldErrors.email && (
-                    <p className="text-xs text-destructive">{fieldErrors.email}</p>
+                    <p id="auth-email-error" className="text-xs text-destructive">{fieldErrors.email}</p>
                   )}
                 </div>
 
@@ -585,8 +581,11 @@ export default function Auth() {
                   <Label htmlFor="password">Password</Label>
                   <PasswordInput
                     id="password"
+                    name="password"
                     placeholder="••••••••"
-                    value={password}
+                    value={isLogin ? undefined : password}
+                    aria-invalid={Boolean(fieldErrors.password)}
+                    aria-describedby={fieldErrors.password ? "auth-password-error" : undefined}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       if (fieldErrors.password) {
@@ -598,7 +597,7 @@ export default function Auth() {
                     autoComplete={isLogin ? "current-password" : "new-password"}
                   />
                   {fieldErrors.password && (
-                    <p className="text-xs text-destructive">{fieldErrors.password}</p>
+                    <p id="auth-password-error" className="text-xs text-destructive">{fieldErrors.password}</p>
                   )}
 
                   {/* Real-time Password Strength Indicator for sign up */}
@@ -616,6 +615,7 @@ export default function Auth() {
                     <Label htmlFor="confirmPassword">Confirm Password</Label>
                     <PasswordInput
                       id="confirmPassword"
+                      name="confirmPassword"
                       placeholder="••••••••"
                       value={confirmPassword}
                       onChange={(e) => {
@@ -642,7 +642,7 @@ export default function Auth() {
                 )}
 
                 {isLogin && (
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center space-x-2">
                       <Checkbox
                         id="rememberMe"
@@ -660,7 +660,10 @@ export default function Auth() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(event) => {
+                        const form = event.currentTarget.form;
+                        if (form) setEmail(String(new FormData(form).get("username") ?? ""));
+                        setPassword("");
                         setIsForgotPassword(true);
                         setFieldErrors({});
                       }}
@@ -684,7 +687,7 @@ export default function Auth() {
                     "Create Account"
                   )}
                 </Button>
-              </motion.form>
+              </form>
             )}
           </AnimatePresence>
 
