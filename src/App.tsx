@@ -14,6 +14,7 @@
  */
 
 import { isAppChunkError, recoverAppChunk } from "@/lib/recoverAppChunk";
+import { LoadingState } from "@/components/LoadingState";
 import { PublicPageMetadata } from "@/components/PublicPageMetadata";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -108,24 +109,24 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
     }
   }
   render() {
+    if (this.state.checkingForUpdate) return <LoadingState />;
+
     if (this.state.hasError) {
       const chunkError = isAppChunkError(this.state.error);
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-6">
           <div className="text-center space-y-4 max-w-md">
-            <h1 className="text-xl font-bold text-foreground">{chunkError ? "Couldn’t load this page" : "Something went wrong"}</h1>
+            <h1 className="text-xl font-bold text-foreground">{chunkError ? "Let’s try again" : "Something went wrong"}</h1>
             <p className="text-sm text-muted-foreground">
-              {this.state.checkingForUpdate
-                ? "Checking for an update…"
-                : chunkError
-                  ? "Check your connection and reload this page."
-                  : "An unexpected error occurred."}
+              {chunkError
+                ? "Check your connection and try again."
+                : "An unexpected error occurred."}
             </p>
             <button
               onClick={() => window.location.reload()}
               className="px-4 py-2 rounded bg-primary text-primary-foreground text-sm"
             >
-              Reload page
+              Try again
             </button>
           </div>
         </div>
@@ -157,11 +158,7 @@ const App = () => (
             <DomainRedirect />
             {/* ────────────────────────────────────────────────────────────── */}
 
-            <Suspense fallback={
-              <div className="min-h-screen flex items-center justify-center bg-background">
-                <div className="w-8 h-8 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
-              </div>
-            }>
+            <Suspense fallback={<LoadingState />}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/dashboard" element={<ProtectedRoute><Index /></ProtectedRoute>} />
