@@ -96,7 +96,7 @@ function AFITPDFsContent() {
                   backgroundImageUrl={(dept as any).background_image_url}
                   overlayOpacity={(dept as any).background_overlay_opacity}
                   index={index}
-                  onClick={() => navigate(`/afit-pdfs/${facultySlug}/${dept.slug}`)}
+                  to={`/afit-pdfs/${facultySlug}/${dept.slug}`}
                 />
               ))}
         </div>

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { getDepartmentStyles } from "@/lib/departmentColors";
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useTheme } from "next-themes";
 
 interface DepartmentTileProps {
@@ -13,7 +14,7 @@ interface DepartmentTileProps {
   backgroundImageUrl?: string | null;
   overlayOpacity?: number | null;
   index: number;
-  onClick: () => void;
+  to: string;
   subtitle?: string;
 }
 
@@ -25,7 +26,7 @@ export function DepartmentTile({
   backgroundImageUrl,
   overlayOpacity,
   index,
-  onClick,
+  to,
   subtitle = "View Courses",
 }: DepartmentTileProps) {
   const { theme } = useTheme();
@@ -47,8 +48,8 @@ export function DepartmentTile({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, delay: index * 0.06 }}
       >
-        <button
-          onClick={onClick}
+        <Link
+          to={to}
           className="w-full text-left p-5 rounded-xl transition-all duration-300 group border border-white/10 relative overflow-hidden bg-cover bg-center bg-no-repeat min-h-[88px] flex items-center"
           style={{
             backgroundImage: `url(${backgroundImageUrl})`,
@@ -72,7 +73,7 @@ export function DepartmentTile({
             </div>
             <ChevronRight className="w-4 h-4 text-white/70 group-hover:translate-x-0.5 transition-all duration-200" />
           </div>
-        </button>
+        </Link>
       </motion.div>
     );
   }
@@ -83,9 +84,9 @@ export function DepartmentTile({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.06 }}
     >
-      <button
-        onClick={onClick}
-        className="w-full text-left p-5 rounded-xl transition-all duration-300 group border border-transparent hover:border-white/10 dark:hover:border-white/10"
+      <Link
+        to={to}
+        className="block w-full text-left p-5 rounded-xl transition-all duration-300 group border border-transparent hover:border-white/10 dark:hover:border-white/10"
         style={{
           background: styles.bgLight,
         }}
@@ -122,7 +123,7 @@ export function DepartmentTile({
             className="w-4 h-4 text-muted-foreground/50 group-hover:text-muted-foreground group-hover:translate-x-0.5 transition-all duration-200"
           />
         </div>
-      </button>
+      </Link>
     </motion.div>
   );
 }
