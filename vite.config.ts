@@ -120,14 +120,24 @@ export default defineConfig(({ mode }) => ({
         globPatterns: ["**/*.{js,mjs,css,html}", "faculty-backgrounds/*.webp", "pdfnest-logo.png"],
         manifestTransforms: [offlinePrecache],
         skipWaiting: true,
-        navigateFallbackDenylist: [/^\/~oauth/],
+        navigateFallback: null,
+        directoryIndex: "",
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // Get the deployed shell on navigation and retain the offline shell as a fallback.
+            urlPattern: ({ url, request, sameOrigin }) => sameOrigin && request.mode === "navigate" &&
+              !/^\/(?:~oauth|assets\/)/.test(url.pathname),
+            handler: "NetworkOnly",
+            options: {
+              precacheFallback: { fallbackURL: "/index.html" },
+            },
+          },
           {
             urlPattern: ({ url, sameOrigin }) => sameOrigin && /^\/assets\/[^/]+-[A-Za-z0-9_-]+\.(?:js|mjs|css)$/.test(url.pathname),
             handler: "CacheFirst",
             options: {
-              cacheName: "pdfnest-versioned-assets",
+              cacheName: "pdfnest-versioned-assets-v2",
               expiration: { maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60 },
               cacheableResponse: { statuses: [200] },
             },
