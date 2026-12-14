@@ -1,12 +1,12 @@
 import { useEffect, useState, useMemo } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminStatus } from "@/hooks/useAdminStatus";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Trash2, FileText, Calendar, HardDrive, Mail, User, Search, Loader2, Eye } from "lucide-react";
+import { Download, Trash2, FileText, ArrowLeft, User, Search, Loader2, Eye } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
+import { readAdminPages } from "@/lib/readAdminPages";
 import { AdminShell } from "@/components/AdminShell";
 import { LoadingState } from "@/components/LoadingState";
 import { EmptyState } from "@/components/EmptyState";
@@ -40,16 +41,15 @@ interface UserProfile {
   email: string;
   full_name: string | null;
   nickname: string | null;
-  preferred_theme: string | null;
-  discovery_source: string | null;
-  usage_reason: string | null;
-  school: string | null;
   is_student: boolean | null;
-  financial_literacy_interest: boolean | null;
+  level: number | null;
+  departments: {
+    name: string;
+    faculties: { name: string } | null;
+  } | null;
+  faculties: { name: string } | null;
   date_of_birth: string | null;
-  phone_number: string | null;
   created_at: string;
-  total_storage_used: number;
 }
 
 function formatBytes(bytes: number): string {
@@ -60,8 +60,9 @@ function formatBytes(bytes: number): string {
   return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
 }
 
-function formatDate(dateString: string): string {
+function formatDate(dateString: string, timeZone?: string): string {
   return new Date(dateString).toLocaleDateString("en-US", {
+    timeZone,
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -125,11 +126,12 @@ export default function AdminUserDetail() {
   const fetchUserData = async () => {
     if (!userId) return;
 
+    setLoading(true);
     try {
       // Fetch user profile
       const { data: profileData, error: profileError } = await supabase
         .from("profiles")
-        .select("id, email, full_name, nickname, preferred_theme, discovery_source, usage_reason, school, is_student, financial_literacy_interest, date_of_birth, phone_number, created_at, total_storage_used")
+        .select("id, email, full_name, nickname, is_student, level, date_of_birth, created_at, departments(name, faculties(name)), faculties(name)")
         .eq("id", userId)
         .maybeSingle();
 
@@ -143,14 +145,13 @@ export default function AdminUserDetail() {
       setUser(profileData);
 
       // Fetch user's PDFs
-      const { data: pdfData, error: pdfError } = await supabase
-        .from("pdf_files")
+      const pdfData = await readAdminPages((from, to) => supabase.from("pdf_files")
         .select("id, name, file_name, file_size, storage_path, created_at")
         .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-
-      if (pdfError) throw pdfError;
-      setPdfs(pdfData || []);
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to));
+      setPdfs(pdfData);
 
     } catch (error) {
       console.error("Error fetching user data:", error);
@@ -291,17 +292,34 @@ export default function AdminUserDetail() {
     return <LoadingState message="Loading user data..." />;
   }
 
-  if (!isAdmin || !user) {
-    return null;
+  if (!isAdmin) return null;
+
+  const backToDashboard = (
+    <Button asChild variant="ghost" size="sm" className="shrink-0 px-2">
+      <Link to="/admin" aria-label="Back to Dashboard">
+        <ArrowLeft className="h-4 w-4" />
+        <span className="sm:hidden">Back</span>
+        <span className="hidden sm:inline">Back to Dashboard</span>
+      </Link>
+    </Button>
+  );
+
+  if (!user) {
+    return (
+      <AdminShell title="User Details" leadingAction={backToDashboard}>
+        <p role="alert" className="p-6 text-sm text-muted-foreground">Couldn’t load this user.</p>
+      </AdminShell>
+    );
   }
 
-  const displayName = user.full_name || user.email?.split('@')[0] || "Unknown User";
+  const displayName = user.full_name || user.email?.split("@")[0] || "Unknown User";
 
   return (
     <AdminShell
       title={displayName}
       subtitle="User Details"
       icon={<User className="h-6 w-6 text-primary" />}
+      leadingAction={backToDashboard}
     >
       <div className="container mx-auto px-4 py-6 md:py-8 space-y-6">
         {/* User Info Card */}
@@ -310,64 +328,28 @@ export default function AdminUserDetail() {
             <CardTitle className="text-lg">User Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex items-center gap-3">
-                <Mail className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Email</p>
-                  <p className="font-medium">{user.email}</p>
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              {[
+                ["Name", displayName],
+                ["Nickname", user.nickname],
+                ["Email", user.email],
+                ["Account type", user.is_student === null ? null : user.is_student ? "Student" : "Non-student"],
+                ["Faculty", user.departments?.faculties?.name ?? user.faculties?.name],
+                ["Department", user.departments?.name],
+                ["Level", user.level ? `${user.level} Level` : null],
+                ["Date of birth", user.date_of_birth ? formatDate(user.date_of_birth, "UTC") : null],
+                ["Joined", new Intl.DateTimeFormat("en-NG", {
+                  dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos",
+                }).format(new Date(user.created_at)) + " WAT"],
+                ["Total PDFs", pdfs.length],
+                ["Total PDF size", formatBytes(pdfs.reduce((total, pdf) => total + (pdf.file_size ?? 0), 0))],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="text-sm text-muted-foreground">{label}</dt>
+                  <dd className="font-medium [overflow-wrap:anywhere]">{value ?? "—"}</dd>
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Calendar className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Joined</p>
-                  <p className="font-medium">{formatDate(user.created_at)}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <FileText className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Total PDFs</p>
-                  <p className="font-medium">{pdfs.length}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <HardDrive className="h-5 w-5 text-muted-foreground" />
-                <div>
-                  <p className="text-sm text-muted-foreground">Storage Used</p>
-                  <p className="font-medium">{formatBytes(user.total_storage_used || 0)}</p>
-                </div>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Nickname</p>
-                <p className="font-medium">{user.nickname || "—"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Phone Number</p>
-                <p className="font-medium">{user.phone_number || "—"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Date of Birth</p>
-                <p className="font-medium">{(user as any).date_of_birth ? formatDate((user as any).date_of_birth) : "—"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Theme</p>
-                <p className="font-medium">{user.preferred_theme || "system"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Discovery Source</p>
-                <p className="font-medium">{user.discovery_source || "—"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Usage Reason</p>
-                <p className="font-medium">{user.usage_reason || "—"}</p>
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">School</p>
-                <p className="font-medium">{user.school || "—"}</p>
-              </div>
-            </div>
+              ))}
+            </dl>
             <div className="pt-4">
               <Button variant="destructive" onClick={() => setShowDeleteAccountDialog(true)} disabled={isDeletingAccount}>
                 {isDeletingAccount ? "Deleting Account..." : "Delete User Account"}

@@ -165,16 +165,17 @@ interface AdminShellProps {
   subtitle?: string;
   icon?: ReactNode;
   actions?: ReactNode;
+  leadingAction?: ReactNode;
   contentClassName?: string;
   children: ReactNode;
 }
 
-export function AdminShell({ title, subtitle, icon, actions, contentClassName, children }: AdminShellProps) {
+export function AdminShell({ title, subtitle, icon, actions, leadingAction, contentClassName, children }: AdminShellProps) {
   return (
     <>
       <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="flex items-center gap-2 px-3 md:px-6 py-3">
-          <SidebarTrigger />
+          {leadingAction ?? <SidebarTrigger />}
           {icon && <div className="shrink-0 hidden sm:block">{icon}</div>}
           <div className="min-w-0 flex-1">
             <h1 className="text-base md:text-xl font-bold truncate leading-tight">{title}</h1>
