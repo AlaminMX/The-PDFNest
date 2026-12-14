@@ -1,55 +1,26 @@
-import { getTileImageSize } from "@/lib/tileImageFraming";
-import { getFacultyBackground } from "@/lib/facultyBackground";
-import { useEffect, useRef, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
-import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { getDepartmentStyles } from "@/lib/departmentColors";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, BookOpen, Building2, ClipboardList, GraduationCap, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useFaculties, type Faculty } from "@/hooks/useFaculties";
+import { supabase } from "@/integrations/supabase/client";
 import { isRecoveryRedirectInProgress } from "@/lib/authRecovery";
-import {
-  BookOpen,
-  Upload,
-  ArrowRight,
-  ChevronDown,
-  GraduationCap,
-  Users,
-  Search,
-} from "lucide-react";
+import { getFacultyBackground } from "@/lib/facultyBackground";
+import { getTileImageSize } from "@/lib/tileImageFraming";
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+const catalogLinks = [
+  { title: "Faculties & Departments", to: "/afit-pdfs", icon: Building2 },
+  { title: "Past Questions", to: "/past-questions", icon: ClipboardList },
+  { title: "Final Year Projects", to: "/projects", icon: GraduationCap },
+];
 
-interface Faculty {
-  id: string;
-  name: string;
-  slug: string;
-  icon: string | null;
-  color: string | null;
-  background_image_url?: string | null;
-  background_overlay_opacity?: number | null;
-  display_order: number | null;
-  is_visible: boolean;
-  department_count?: number;
-}
-
-// ─── Nav ──────────────────────────────────────────────────────────────────────
+const pageWidth = "mx-auto w-full max-w-6xl px-4 sm:px-6";
 
 function Nav() {
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 10);
-    window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
   return (
     <header
-      className={`sticky top-0 z-50 transition-all duration-200 ${
-        scrolled
-          ? "bg-background/95 backdrop-blur-lg border-b border-border/50 shadow-sm"
-          : "bg-transparent"
-      }`}
+      className="sticky top-0 z-50 border-b border-border/60 bg-background/95 backdrop-blur"
     >
       <div className="max-w-6xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-1">
         <Link to="/" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -81,437 +52,164 @@ function Nav() {
   );
 }
 
-// ─── Hero ─────────────────────────────────────────────────────────────────────
-
-function Hero({ onBrowse }: { onBrowse: () => void }) {
+function Hero() {
   return (
-    <section className="relative pt-16 pb-14 px-4 text-center overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-primary/5 rounded-full blur-[100px]" />
-      </div>
-      <div className="relative max-w-2xl mx-auto space-y-6">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/8 border border-primary/15 text-primary text-xs font-semibold uppercase tracking-wider">
-          <GraduationCap className="w-3 h-3" />
-          AFIT Academic Library
-        </div>
-        <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight tracking-tight text-foreground">
-          Find AFIT Lecture Notes
-          <br />
-          <span className="text-primary">&amp; Past Questions</span>
+    <section className={`${pageWidth} pb-8 pt-8 sm:pb-12 sm:pt-14`} aria-labelledby="landing-title">
+      <div className="max-w-3xl">
+        <h1 id="landing-title" className="text-3xl font-extrabold leading-[1.12] tracking-tight sm:text-5xl">
+          Find AFIT lecture notes, past questions, and projects
         </h1>
-        <p className="text-base sm:text-lg text-muted-foreground max-w-md mx-auto leading-relaxed">
-          Access organized academic materials for your department and courses.
+        <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
+          Browse study materials by faculty, department, and course.
         </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
-          <Button
-            size="lg"
-            onClick={onBrowse}
-            className="gap-2 rounded-xl px-7 text-base font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-shadow"
-          >
-            <BookOpen className="w-4 h-4" />
-            Browse Materials
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            className="gap-2 rounded-xl px-7 text-base font-semibold border-border/60 hover:bg-muted/60"
-            onClick={() => {
-              toast.info(
-                "Sign in or create a free account to upload materials.",
-                { duration: 3000 },
-              );
-              setTimeout(() => (window.location.href = "/auth"), 1500);
-            }}
-          >
-            <Upload className="w-4 h-4" />
-            Upload Material
-          </Button>
-        </div>
-        <div className="pt-2 flex justify-center">
-          <button
-            onClick={onBrowse}
-            className="flex flex-col items-center gap-1 text-muted-foreground/40 hover:text-muted-foreground/70 transition-colors"
-          >
-            <span className="text-xs">Choose your faculty</span>
-            <ChevronDown className="w-4 h-4 animate-bounce" />
-          </button>
-        </div>
+        <Button asChild size="lg" className="mt-5 w-full gap-2 rounded-xl font-semibold sm:w-auto">
+          <a href="#faculties">Browse Materials <ArrowRight aria-hidden="true" /></a>
+        </Button>
       </div>
+      <nav aria-label="Academic resources" className="mt-6 grid overflow-hidden rounded-xl border bg-card sm:grid-cols-3">
+        {catalogLinks.map(({ title, to, icon: Icon }) => (
+          <Link key={to} to={to} className="group flex min-h-12 items-center gap-3 border-b px-3 py-2 last:border-b-0 hover:bg-accent focus-visible:z-10 focus-visible:outline-primary sm:border-b-0 sm:border-r sm:px-4 sm:last:border-r-0">
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-primary dark:text-red-400" />
+            <span className="flex-1 text-sm font-semibold">{title}</span>
+            <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }
 
-// ─── Faculty Card skeleton ────────────────────────────────────────────────────
-
-function FacultySkeleton() {
+function FacultyCard({ faculty }: { faculty: Faculty }) {
+  const image = getFacultyBackground(faculty);
   return (
-    <div className="rounded-xl border border-border/40 bg-muted/20 p-5 animate-pulse">
-      <div className="w-10 h-10 rounded-xl bg-muted/50 mb-4" />
-      <div className="h-4 bg-muted/50 rounded w-3/4 mb-2" />
-      <div className="h-3 bg-muted/30 rounded w-1/2 mb-4" />
-      <div className="h-3 bg-muted/20 rounded w-1/3" />
-    </div>
-  );
-}
-
-// ─── Faculty Card ─────────────────────────────────────────────────────────────
-
-function FacultyCard({
-  faculty,
-  index,
-}: {
-  faculty: Faculty;
-  index: number;
-}) {
-  const styles = getDepartmentStyles(faculty.color, index);
-  const icon = faculty.icon?.trim();
-  const backgroundImage = getFacultyBackground(faculty);
-  const [hovered, setHovered] = useState(false);
-  const baseOverlayOpacity = (faculty.background_overlay_opacity ?? 50) / 100;
-  const overlayOpacity = hovered ? Math.min(1, baseOverlayOpacity + 0.1) : baseOverlayOpacity;
-  const overlayColor = faculty.color
-    ? `hsla(${styles.hsl.h}, ${styles.hsl.s}%, ${styles.hsl.l}%, ${overlayOpacity})`
-    : `rgba(0, 0, 0, ${overlayOpacity})`;
-
-  return (
-    <Link
-      to={`/afit-pdfs/${faculty.slug}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="group block relative text-left rounded-xl border transition-all duration-200 p-5 w-full focus:outline-none focus:ring-2 focus:ring-primary/40"
-      style={{
-        backgroundColor: backgroundImage
-          ? (getTileImageSize(backgroundImage) === "contain" ? styles.bgLight : "transparent")
-          : hovered
-            ? styles.bgHover
-            : styles.bgLight,
-        backgroundImage: backgroundImage
-          ? `linear-gradient(${overlayColor}, ${overlayColor}), url(${backgroundImage})`
-          : undefined,
-        backgroundSize: backgroundImage ? `cover, ${getTileImageSize(backgroundImage)}` : undefined,
-        backgroundRepeat: "no-repeat",
-        backgroundPosition: backgroundImage ? "center" : undefined,
-        borderColor: hovered
-          ? `hsla(${styles.hsl.h}, ${styles.hsl.s}%, ${styles.hsl.l}%, 0.35)`
-          : `hsla(${styles.hsl.h}, ${styles.hsl.s}%, ${styles.hsl.l}%, 0.18)`,
-        boxShadow: hovered ? `0 4px 20px -4px ${styles.glowColor}` : "none",
-      }}
-    >
-      {icon && (
-        <div
-          className="w-10 h-10 rounded-xl flex items-center justify-center text-xl mb-4 transition-transform duration-200 group-hover:scale-105"
-          style={{ backgroundColor: styles.accentBg }}
-        >
-          {icon}
+    <Link to={`/afit-pdfs/${faculty.slug}`} className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card hover:border-primary/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+      <div className="aspect-[4/3] overflow-hidden bg-muted">
+        {image ? (
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="h-full w-full"
+            style={{ objectFit: getTileImageSize(image) }}
+          />
+        ) : (
+          <div className="grid h-full place-items-center text-muted-foreground">
+            <Building2 aria-hidden="true" className="h-7 w-7" />
+          </div>
+        )}
+      </div>
+      <div className="flex flex-1 items-start gap-1.5 px-2.5 py-3 sm:px-4">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold leading-snug [overflow-wrap:anywhere] sm:text-base">{faculty.name}</h3>
+          {typeof faculty.department_count === "number" && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {faculty.department_count} {faculty.department_count === 1 ? "department" : "departments"}
+            </p>
+          )}
         </div>
-      )}
-      <p
-        className="text-sm font-semibold leading-snug mb-1 line-clamp-2"
-        style={{ color: styles.accentText }}
-      >
-        {faculty.name}
-      </p>
-      {typeof faculty.department_count === "number" && (
-        <p className="text-[11px] text-muted-foreground/60">
-          {faculty.department_count}{" "}
-          {faculty.department_count === 1 ? "dept" : "depts"}
-        </p>
-      )}
-      <div className="flex items-center gap-1 mt-3">
-        <span className="text-[11px] text-muted-foreground/50">Browse</span>
-        <ArrowRight className="w-3 h-3 text-muted-foreground/40 group-hover:translate-x-0.5 transition-transform duration-150" />
+        <ArrowRight aria-hidden="true" className="mt-0.5 hidden h-4 w-4 shrink-0 text-primary sm:block" />
       </div>
     </Link>
   );
 }
 
-// ─── Faculty Grid ─────────────────────────────────────────────────────────────
-
-function FacultyGrid({
-  sectionRef,
-}: {
-  sectionRef: React.RefObject<HTMLElement>;
-}) {
-  const [faculties, setFaculties] = useState<Faculty[]>([]);
-  const [loading, setLoading] = useState(true);
+function FacultyGrid() {
+  const { faculties, loading, error, refresh } = useFaculties();
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      setLoading(true);
-      try {
-        // Fetch visible faculties — works for anon once RLS policy is set
-        const { data: facData } = await supabase
-          .from("faculties")
-          .select(
-            "id, name, slug, icon, color, background_image_url, background_overlay_opacity, display_order, is_visible",
-          )
-          .eq("is_visible", true)
-          .order("display_order", { ascending: true })
-          .order("id", { ascending: true });
-
-        if (cancelled) return;
-        const rows = (facData || []) as unknown as Faculty[];
-
-        // Best-effort: enrich with department counts
-        try {
-          const { data: deptData } = await supabase
-            .from("departments")
-            .select("faculty_id")
-            .eq("is_visible", true)
-            .not("faculty_id", "is", null);
-
-          if (!cancelled && deptData) {
-            const map = new Map<string, number>();
-            deptData.forEach((d: any) => {
-              map.set(d.faculty_id, (map.get(d.faculty_id) || 0) + 1);
-            });
-            setFaculties(
-              rows.map((f) => ({ ...f, department_count: map.get(f.id) ?? 0 })),
-            );
-          } else if (!cancelled) {
-            setFaculties(rows);
-          }
-        } catch {
-          if (!cancelled) setFaculties(rows);
-        }
-      } catch {
-        if (!cancelled) setFaculties([]);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const filtered = search.trim()
-    ? faculties.filter((f) =>
-        f.name.toLowerCase().includes(search.trim().toLowerCase()),
-      )
-    : faculties;
+  const term = search.trim().toLowerCase();
+  const filtered = faculties.filter((faculty) => faculty.name.toLowerCase().includes(term));
 
   return (
-    <section ref={sectionRef} id="faculties" className="px-4 pb-16">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl sm:text-3xl font-bold text-foreground mb-2">
-            Choose Your Faculty
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Select your faculty to browse departments and access materials
-            instantly
-          </p>
-        </div>
-
-        {/* Search — only after load */}
-        {!loading && faculties.length > 0 && (
-          <div className="relative max-w-sm mx-auto mb-6">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search faculties..."
-              className="w-full pl-9 pr-4 py-2.5 text-sm rounded-xl border border-border/50 bg-muted/30 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 placeholder:text-muted-foreground/50 transition-all"
-            />
-          </div>
+    <section id="faculties" tabIndex={-1} aria-labelledby="faculty-heading" className={`${pageWidth} scroll-mt-20 pb-10 sm:pb-14`}>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 id="faculty-heading" className="text-2xl font-bold tracking-tight sm:text-3xl">Browse faculties</h2>
+        {faculties.length > 0 && (
+          <label className="relative block sm:w-72">
+            <span className="sr-only">Search faculties</span>
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search faculties" className="h-11 w-full rounded-lg border bg-card pl-9 pr-3 text-base focus:outline-none focus:ring-2 focus:ring-primary/50 sm:text-sm" />
+          </label>
         )}
-
-        {/* Skeleton */}
-        {loading && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <FacultySkeleton key={i} />
-            ))}
-          </div>
-        )}
-
-        {/* Grid */}
-        {!loading && filtered.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {filtered.map((faculty, i) => (
-              <FacultyCard
-                key={faculty.id}
-                faculty={faculty}
-                index={i}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* No search results */}
-        {!loading && faculties.length > 0 && filtered.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground">
-            <p className="text-sm">No faculty matches "{search}"</p>
-            <button
-              onClick={() => setSearch("")}
-              className="text-xs text-primary underline mt-2"
-            >
-              Clear search
-            </button>
-          </div>
-        )}
-
-        {/* Browse by Department link */}
-        <div className="mt-8 text-center">
-          <Button
-            asChild
-            variant="outline"
-            className="rounded-xl gap-2 border-border/50 text-sm"
-          >
-            <Link to="/afit-pdfs">
-              Browse by Department
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </Button>
-        </div>
       </div>
+      {loading && !faculties.length ? (
+        <div role="status" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <span className="sr-only">Loading faculties</span>
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} aria-hidden="true" className="aspect-square animate-pulse rounded-xl border bg-muted motion-reduce:animate-none" />
+          ))}
+        </div>
+      ) : filtered.length ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          {filtered.map((faculty) => <FacultyCard key={faculty.id} faculty={faculty} />)}
+        </div>
+      ) : (
+        <div className="rounded-xl border p-4 text-sm text-muted-foreground">
+          {error ? "Couldn’t load faculties." : term ? "No faculties match your search." : "No faculties are available yet."}
+          {error && <Button variant="link" onClick={() => void refresh()}>Try again</Button>}
+          {!error && term && <Button variant="link" onClick={() => setSearch("")}>Clear search</Button>}
+        </div>
+      )}
     </section>
   );
 }
 
-// ─── Contribute Section ───────────────────────────────────────────────────────
+function CourseGuide() {
+  return (
+    <section aria-labelledby="guide-heading" className={`${pageWidth} pb-10 sm:pb-14`}>
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
+        <h2 id="guide-heading" className="text-xl font-bold tracking-tight">Find your course materials</h2>
+        <ol className="mt-4 grid gap-2 sm:grid-cols-3">
+          <li className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"><Building2 aria-hidden="true" className="h-4 w-4 text-primary dark:text-red-400" />Choose your department</li>
+          <li className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"><GraduationCap aria-hidden="true" className="h-4 w-4 text-primary dark:text-red-400" />Pick a level and semester</li>
+          <li className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"><BookOpen aria-hidden="true" className="h-4 w-4 text-primary dark:text-red-400" />Open your course</li>
+        </ol>
+        <p className="mt-3 text-sm text-muted-foreground">Sign in with your student account to access AFIT materials.</p>
+      </div>
+    </section>
+  );
+}
 
 function ContributeSection() {
   return (
-    <section className="px-4 pb-16">
-      <div className="max-w-2xl mx-auto">
-        <div className="relative rounded-2xl overflow-hidden border border-primary/20 bg-gradient-to-br from-primary/5 via-primary/[0.03] to-transparent p-8 text-center">
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute bottom-0 right-0 w-48 h-48 bg-primary/8 rounded-full blur-3xl" />
-          </div>
-          <div className="relative space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto">
-              <Users className="w-5 h-5 text-primary" />
-            </div>
-            <h2 className="text-xl sm:text-2xl font-bold text-foreground">
-              Help Your Department Grow
-            </h2>
-            <p className="text-sm sm:text-base text-muted-foreground max-w-md mx-auto leading-relaxed">
-              Upload lecture notes, past questions, or handouts to help students
-              in your department.
-            </p>
-            <Button
-              className="rounded-xl gap-2 px-6 shadow-lg shadow-primary/15 hover:shadow-primary/25 transition-shadow"
-              onClick={() => {
-                toast.info(
-                  "Sign in or create a free account to upload materials.",
-                  { duration: 3000 },
-                );
-                setTimeout(() => (window.location.href = "/auth"), 1500);
-              }}
-            >
-              <Upload className="w-4 h-4" />
-              Upload Material
-            </Button>
-          </div>
+    <section aria-labelledby="contribution-heading" className={`${pageWidth} pb-10 sm:pb-14`}>
+      <div className="overflow-hidden rounded-xl border bg-card sm:grid sm:grid-cols-2">
+        <div className="flex flex-col items-start justify-center p-4 sm:p-8">
+          <h2 id="contribution-heading" className="text-xl font-bold tracking-tight sm:text-2xl">Share study materials</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Help other students find the notes and past questions they need.</p>
+          <Button asChild className="mt-4 gap-2 rounded-lg">
+            <Link to="/contribute"><Upload aria-hidden="true" />Contribute Materials</Link>
+          </Button>
         </div>
+        <img src="/landing-study-desk.webp" alt="" loading="lazy" decoding="async" width="750" height="500"
+          className="h-36 w-full object-cover sm:h-full sm:max-h-72" />
       </div>
     </section>
   );
 }
-
-// ─── About ────────────────────────────────────────────────────────────────────
-
-function AboutSection() {
-  return (
-    <section className="px-4 pb-16">
-      <div className="max-w-xl mx-auto text-center space-y-3">
-        <h2 className="text-lg font-bold text-foreground">What is PDFNest?</h2>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          PDFNest is a digital academic library built for AFIT students where
-          lecture notes, past questions, and study materials are organized by
-          department and course.
-        </p>
-      </div>
-    </section>
-  );
-}
-
-// ─── Footer ───────────────────────────────────────────────────────────────────
 
 function Footer() {
   return (
-    <footer className="border-t border-border/40 py-10 px-4">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex flex-col md:flex-row items-center justify-between gap-6 mb-8">
-          <div className="flex items-center gap-2.5">
-            <img
-              src="/pdfnest-logo.png"
-              alt="PDFNest"
-              className="h-7 w-7 rounded-md"
-            />
-            <span className="font-bold text-base text-foreground">PDFNest</span>
-          </div>
-          <nav className="flex flex-wrap items-center justify-center gap-5 text-sm text-muted-foreground">
-            <Link
-              to="/afit-pdfs"
-              className="hover:text-foreground transition-colors"
-            >
-              Faculties & Departments
-            </Link>
-            <Link to="/past-questions" className="hover:text-foreground transition-colors">Past Questions</Link>
-            <Link to="/projects" className="hover:text-foreground transition-colors">Final Year Projects</Link>
-            <Link
-              to="/auth"
-              className="hover:text-foreground transition-colors"
-            >
-              Contribute
-            </Link>
-            <Link
-              to="/auth"
-              className="hover:text-foreground transition-colors"
-            >
-              Sign Up
-            </Link>
-            <Link
-              to="/auth?mode=signin"
-              className="hover:text-foreground transition-colors"
-            >
-              Log In
-            </Link>
-            <Link
-              to="/terms"
-              className="hover:text-foreground transition-colors"
-            >
-              Terms
-            </Link>
-            <Link
-              to="/privacy"
-              className="hover:text-foreground transition-colors"
-            >
-              Privacy
-            </Link>
-          </nav>
+    <footer className="border-t bg-card/40">
+      <div className={`${pageWidth} space-y-4 py-6`}>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <Link to="/" className="font-bold">PDFNest</Link>
+          <p className="text-sm text-muted-foreground">AFIT Academic Library</p>
         </div>
-        <div className="border-t border-border/30 pt-6 text-center space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">
-            Built for AFIT Students
-          </p>
-          <p className="text-xs text-muted-foreground/60">
-            In collaboration with AFIT Digital Market
-          </p>
-          <p className="text-xs text-muted-foreground/40 mt-3">
-            Made with ❤️ by Nexel
-          </p>
-        </div>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-3 text-sm text-muted-foreground">
+          {catalogLinks.map(({ title, to }) => <Link key={to} to={to} className="hover:text-foreground">{title}</Link>)}
+          <Link to="/terms" className="hover:text-foreground">Terms</Link>
+          <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
+        </nav>
+        <p className="text-xs text-muted-foreground">Made by Nexel in collaboration with AFIT Digital Market.</p>
       </div>
     </footer>
   );
 }
 
-// ─── Main ─────────────────────────────────────────────────────────────────────
-
 export default function LandingPage() {
   const navigate = useNavigate();
-  const facultySectionRef = useRef<HTMLElement>(null!);
   const [checking, setChecking] = useState(true);
 
   // Redirect logged-in users straight to dashboard before showing the landing UI
@@ -550,20 +248,13 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground [--primary:0_72%_45%] [--primary-foreground:0_0%_100%]">
       <Nav />
       <main>
-        <Hero
-          onBrowse={() =>
-            facultySectionRef.current?.scrollIntoView({
-              behavior: "smooth",
-              block: "start",
-            })
-          }
-        />
-        <FacultyGrid sectionRef={facultySectionRef} />
+        <Hero />
+        <FacultyGrid />
+        <CourseGuide />
         <ContributeSection />
-        <AboutSection />
       </main>
       <Footer />
     </div>
