@@ -13,7 +13,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDepartments } from "@/hooks/useDepartments";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminActiveUsers } from "@/hooks/useAdminActiveUsers";
-import { activeUserDefinition, activeUserMetrics, downloadReport, downloadAnalyticsCsv, lagosToday, percentChange, shiftDay, startOfTrailingYear, type AnalyticsReport, type Grain } from "@/lib/adminIntelligence";
+import { activeUserDefinition, activeUserMetrics, downloadAnalyticsCsv, lagosToday, percentChange, shiftDay, startOfTrailingYear, type AnalyticsReport, type Grain } from "@/lib/adminIntelligence";
+
+import { exportAdminAnalytics } from "@/lib/exportAdminAnalytics";
 
 const number = new Intl.NumberFormat("en-NG");
 const display = (value: number | null) => value === null ? "Unavailable" : number.format(value);
@@ -429,17 +431,14 @@ export default function AdminIntelligence() {
           <Button variant="outline" disabled={report.isFetching || activeUsers.isPending || activeUsers.isFetching} onClick={() => {
             const data = report.data;
             if (!data) return;
-            const exportData = {
-              ...data,
-              active_windows: activeUsers.data ?? null,
-              active_user_definition: activeUserDefinition,
-              filters: { department_id: department || null, level: level ? Number(level) : null, grain },
-              most_active: data.most_active.map(({ department, level, events, days }) => ({ department, level, events, days })),
-            };
-            downloadReport(`pdfnest-analytics-${start}-${end}.json`,
-              new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" }));
+            exportAdminAnalytics({ ...data, active_windows: activeUsers.data ?? null }, {
+              departmentId: department || null,
+              departmentName: departments.find((item) => item.id === department)?.name ?? null,
+              level: level ? Number(level) : null,
+              grain,
+            });
           }}>
-            <Download className="mr-2 h-4 w-4" />Export full report (JSON)
+            <Download className="mr-2 h-4 w-4" />Export full report CSV
           </Button>
           {activeUsers.isError && <p role="alert" className="text-sm text-muted-foreground">Couldn’t load active-user counts. Refresh the report to retry.</p>}
           <Reports report={{ ...report.data, active_windows: activeUsers.data ?? null }} />
