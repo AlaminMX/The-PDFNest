@@ -18,7 +18,7 @@ export async function addDownloadAttribution(blob: Blob): Promise<Blob> {
   const pages = pdf.getPages();
   if (!pages.length) return blob;
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  for (const page of new Set([pages[0], pages[pages.length - 1]])) {
+  for (const page of pages) {
     const crop = page.getCropBox();
     const media = page.getMediaBox();
     const rotation = (page.getRotation().angle % 360 + 360) % 360;
