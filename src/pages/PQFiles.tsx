@@ -31,6 +31,7 @@ export default function PQFiles() {
   const [pdfViewerOpen, setPdfViewerOpen] = useState(false);
   const [viewerPdfUrl, setViewerPdfUrl] = useState("");
   const [viewerPdfHeaders, setViewerPdfHeaders] = useState<Record<string, string>>({});
+  const [selectedId, setSelectedId] = useState<string>();
   const [selectedTitle, setSelectedTitle] = useState("");
 
   const loading = coursesLoading || filesLoading;
@@ -46,6 +47,7 @@ export default function PQFiles() {
       const source = await getAuthenticatedFileSource(filePath);
       if (source) {
         setSelectedTitle(title);
+        setSelectedId(qId);
         setViewerPdfUrl(source.url);
         setViewerPdfHeaders(source.headers);
         setPdfViewerOpen(true);
@@ -54,7 +56,7 @@ export default function PQFiles() {
     } catch { toast.error("Failed to open PDF"); }
   };
 
-  const handleDownload = (filePath: string, title: string) => {
+  const handleDownload = (questionId: string, filePath: string, title: string) => {
     requireAuth(async () => {
       const source = await getAuthenticatedFileSource(filePath);
       if (!source) {
@@ -62,7 +64,7 @@ export default function PQFiles() {
         return;
       }
       if (await downloadFile(source.url, `${title}.pdf`, source.headers, true)) {
-        void logActivity("download_pdf", { title, courseCode });
+        void logActivity("download_pdf", { fileId: questionId, title, courseCode });
       }
     });
   };
@@ -162,7 +164,7 @@ export default function PQFiles() {
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleView(q.id, q.file_path, q.title)}>
                         <Eye className="w-4 h-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDownload(q.file_path, q.title)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDownload(q.id, q.file_path, q.title)}>
                         <Download className="w-4 h-4" />
                       </Button>
                     </div>
@@ -175,7 +177,7 @@ export default function PQFiles() {
       </main>
 
       <GuestAuthPrompt open={guestOpen} action="download past questions" onClose={() => setGuestOpen(false)} />
-      <PDFViewer documentSource="institutional" isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} pdfHeaders={viewerPdfHeaders} fileName={selectedTitle} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }} />
+      <PDFViewer documentSource="institutional" isOpen={pdfViewerOpen} pdfUrl={viewerPdfUrl} pdfHeaders={viewerPdfHeaders} fileName={selectedTitle} fileId={selectedId} courseCode={courseCode} onClose={() => { setPdfViewerOpen(false); setViewerPdfUrl(""); setViewerPdfHeaders({}); }} />
       <SmartBottomNav />
     </div>
   );

@@ -279,7 +279,7 @@ export default function StandaloneDocuments() {
       window.document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       toast.success("Download started");
-      void logActivity("download_pdf", { title: document.title });
+      void logActivity("download_pdf", { fileId: document.id, title: document.title });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Download failed");
     } finally {

@@ -229,10 +229,11 @@ function Reports({ report }: { report: AnalyticsReport }) {
         ...report.segment_departments.map((row) => [...range, row.segment, row.department, row.users, null, null]),
       ]);
     } else {
-      downloadAnalyticsCsv(file, [...metadata, "Group", "Name", "Documents", "Document bytes"], [
-        [...range, "Summary", "Current inventory", documents.retained, documents.bytes],
-        ...report.series.map((row) => [...range, "Period bucket", row.day, row.uploads, row.bytes]),
-        ...report.document_groups.map((row) => [...range, row.category, row.name, row.uploads, row.bytes]),
+      downloadAnalyticsCsv(file, [...metadata, "Group", "Name", "Documents", "Document bytes", "Linked downloads"], [
+        [...range, "Summary", "Current inventory", documents.retained, documents.bytes, null],
+        ...report.series.map((row) => [...range, "Period bucket", row.day, row.uploads, row.bytes, null]),
+        ...report.document_groups.map((row) => [...range, row.category, row.name, row.uploads, row.bytes, null]),
+        ...report.document_downloads.map((row) => [...range, "Download ranking", row.title, null, null, row.downloads]),
       ]);
     }
   }
@@ -332,9 +333,9 @@ function Reports({ report }: { report: AnalyticsReport }) {
           <ReportTable key={documentGroup} label={documentGroup.toLowerCase()} columns={[documentGroup, "Uploads", "Recorded bytes"]}
             rows={report.document_groups.filter((row) => row.category === documentGroup).map((row) => [row.name, row.uploads, row.bytes])} />
         </Panel>
-        <Panel title="Most downloaded catalog documents" detail="Ranks up to 25 published documents with a matching recorded file ID. Some downloads lack a file ID. Repeated uploads of the same document cannot be ranked reliably because fingerprints are incomplete.">
-          <ReportTable label="downloaded documents" columns={["Title", "Course", "Type", "Linked downloads"]}
-            rows={report.document_downloads.map((row) => [row.title, row.course, row.kind, row.downloads])} />
+        <Panel title="Most downloaded catalog documents" detail="Ranks up to 25 published documents with a matching recorded file ID. Older downloads without a file ID are included in totals but cannot be linked to an individual document.">
+          <ReportTable label="downloaded documents" columns={["Rank", "Title", "Course", "Type", "Linked downloads"]}
+            rows={report.document_downloads.map((row, index) => [index + 1, row.title, row.course, row.kind, row.downloads])} />
         </Panel>
         <Button variant="outline" onClick={() => exportReport("documents")}><Download className="mr-2 h-4 w-4" />Export document statistics CSV</Button>
       </TabsContent>

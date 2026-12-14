@@ -45,7 +45,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [openSubmit, setOpenSubmit] = useState(false);
-  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string>; title: string } | null>(null);
+  const [preview, setPreview] = useState<{ url: string; headers: Record<string, string>; title: string; id: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -68,7 +68,7 @@ export default function ProjectsPage() {
   const openProject = async (p: Project) => {
     try {
       const source = await getAuthenticatedStorageSource("project-files", p.file_path);
-      setPreview({ ...source, title: p.title });
+      setPreview({ ...source, title: p.title, id: p.id });
     } catch {
       if (!user) {
         toast.error("Sign in required to view this project");
@@ -195,6 +195,7 @@ export default function ProjectsPage() {
         pdfUrl={preview?.url || ""}
         pdfHeaders={preview?.headers}
         fileName={preview?.title || "Project file"}
+        fileId={preview?.id}
       />
     </div>
   );

@@ -66,6 +66,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 import { ActivityRouteTracker } from "@/components/ActivityRouteTracker";
 import { RecoveryRedirect } from "@/components/RecoveryRedirect";
 const AdminLayout = lazy(() => import("@/components/AdminShell").then(({ AdminLayout }) => ({ default: AdminLayout })));
+import { StudentCatalogRoute } from "@/components/StudentCatalogRoute";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { useAdminNotifications } from "@/hooks/useAdminNotifications";
 
@@ -184,29 +185,31 @@ const App = () => (
                   <Route path="uploads" element={<AdminUploads />} />
                   <Route path="past-questions" element={<AdminPastQuestions />} />
                 </Route>
-                <Route path="/afit-pdfs" element={<FacultySelection />} />
-                <Route path="/afit-pdfs/:facultySlug" element={<AFITPDFs />} />
+                <Route element={<StudentCatalogRoute />}>
+                  <Route path="/afit-pdfs" element={<FacultySelection />} />
+                  <Route path="/afit-pdfs/:facultySlug" element={<AFITPDFs />} />
+                  <Route path="/afit-pdfs/:facultySlug/:deptSlug" element={<LevelSelection />} />
+                  <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level" element={<SemesterSelection />} />
+                  <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level/semester/:semester" element={<DepartmentCourses />} />
+                  <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level/semester/:semester/:courseCode" element={<CourseLectureNotes />} />
+                  <Route path="/afit-pdfs/dept/:deptSlug" element={<StandaloneDepartment />} />
+                  <Route path="/afit-pdfs/dept/:deptSlug/:section" element={<StandaloneDocuments />} />
+                  <Route path="/afit-pdfs/dept/:deptSlug/level/:level" element={<SemesterSelection />} />
+                  <Route path="/afit-pdfs/dept/:deptSlug/level/:level/semester/:semester" element={<DepartmentCourses />} />
+                  <Route path="/afit-pdfs/dept/:deptSlug/level/:level/semester/:semester/:courseCode" element={<CourseLectureNotes />} />
+                  <Route path="/past-questions" element={<PQLevel />} />
+                  <Route path="/past-questions/level/:level" element={<PQSemester />} />
+                  <Route path="/past-questions/level/:level/semester/:semester" element={<PQCourses />} />
+                  <Route path="/past-questions/level/:level/semester/:semester/:courseCode" element={<PQFiles />} />
+                </Route>
                 <Route path="/projects" element={<ProjectsPage />} />
-                <Route path="/afit-pdfs/:facultySlug/:deptSlug" element={<LevelSelection />} />
-                <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level" element={<SemesterSelection />} />
-                <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level/semester/:semester" element={<DepartmentCourses />} />
-                <Route path="/afit-pdfs/:facultySlug/:deptSlug/level/:level/semester/:semester/:courseCode" element={<CourseLectureNotes />} />
                 {/* Standalone (no-faculty) department routes */}
-                <Route path="/afit-pdfs/dept/:deptSlug" element={<StandaloneDepartment />} />
-                <Route path="/afit-pdfs/dept/:deptSlug/:section" element={<StandaloneDocuments />} />
-                <Route path="/afit-pdfs/dept/:deptSlug/level/:level" element={<SemesterSelection />} />
-                <Route path="/afit-pdfs/dept/:deptSlug/level/:level/semester/:semester" element={<DepartmentCourses />} />
-                <Route path="/afit-pdfs/dept/:deptSlug/level/:level/semester/:semester/:courseCode" element={<CourseLectureNotes />} />
                 <Route path="/rep/upload" element={<ProtectedRoute><RepUpload /></ProtectedRoute>} />
                 <Route path="/rep/:userId" element={<ProtectedRoute><RepProfile /></ProtectedRoute>} />
                 <Route path="/user/:userId" element={<PublicProfile />} />
                 <Route path="/profile" element={<ProtectedRoute><UserProfile /></ProtectedRoute>} />
                 <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
                 <Route path="/contribute" element={<ProtectedRoute><CommunityUpload /></ProtectedRoute>} />
-                <Route path="/past-questions" element={<PQLevel />} />
-                <Route path="/past-questions/level/:level" element={<PQSemester />} />
-                <Route path="/past-questions/level/:level/semester/:semester" element={<PQCourses />} />
-                <Route path="/past-questions/level/:level/semester/:semester/:courseCode" element={<PQFiles />} />
                 <Route path="/leaderboard" element={<Leaderboard />} />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />

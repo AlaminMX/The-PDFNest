@@ -1,3 +1,5 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useAcademicProfile } from "@/hooks/useAcademicProfile";
 import { useRepStatus } from "@/hooks/useRepStatus";
 import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -91,6 +93,8 @@ export default function UserProfile() {
   const { isRep, loading: checkingRep } = useRepStatus();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const academic = useAcademicProfile(user?.id);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedDeptId, setSelectedDeptId] = useState<string | null>(null);
   const [savingDept, setSavingDept] = useState(false);
@@ -206,6 +210,7 @@ export default function UserProfile() {
       if (error) throw error;
       localStorage.removeItem("pdfnest_dept_status");
       localStorage.removeItem(PROFILE_CACHE_KEY);
+      void queryClient.invalidateQueries({ queryKey: ["academic-profile", userId] });
       toast.success("Department saved!");
       refetch();
     } catch {
@@ -309,7 +314,7 @@ export default function UserProfile() {
         </div>
 
         {/* ── Department prompt ── */}
-        {!profile.department_id && !checkingRep && !isRep && (
+        {academic.data?.is_student === true && !profile.department_id && !checkingRep && !isRep && (
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-primary shrink-0" />

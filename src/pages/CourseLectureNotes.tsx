@@ -162,13 +162,13 @@ function CourseLectureNotesContent() {
     }
   };
 
-  const handleDownload = (filePath: string, title: string) => {
+  const handleDownload = (noteId: string, filePath: string, title: string) => {
     requireAuth(async () => {
       try {
         const source = await getAuthenticatedFileSource(filePath);
         if (source) {
           if (await downloadFile(source.url, `${title}.pdf`, source.headers, true)) {
-            void logActivity("download_pdf", { title, courseCode });
+            void logActivity("download_pdf", { fileId: noteId, title, courseCode });
           }
         } else {
           toast.error("Failed to download PDF");
@@ -196,7 +196,7 @@ function CourseLectureNotesContent() {
             headers: source.headers,
             fileName: `${note.title}.pdf`,
             institutional: true,
-            onComplete: () => { void logActivity("download_pdf", { title: note.title, courseCode }); },
+            onComplete: () => { void logActivity("download_pdf", { fileId: note.id, title: note.title, courseCode }); },
           });
         }
       }
@@ -602,7 +602,7 @@ function CourseLectureNotesContent() {
                   variant="outline"
                   size="sm"
                   className="flex-1 md:flex-none h-8 text-xs"
-                  onClick={() => handleDownload(note.file_path, note.title)}
+                  onClick={() => handleDownload(note.id, note.file_path, note.title)}
                 >
                   <Download className="w-3.5 h-3.5 mr-1.5" />
                   Download
@@ -763,6 +763,7 @@ function CourseLectureNotesContent() {
         pdfUrl={viewerPdfUrl}
         pdfHeaders={viewerPdfHeaders}
         fileName={selectedNote?.title || ""}
+        fileId={selectedNote?.id}
         fileSize={selectedNote?.fileSize}
         courseCode={courseCode}
       />
