@@ -1,7 +1,7 @@
 import { getTileImageSize } from "@/lib/tileImageFraming";
 import { getFacultyBackground } from "@/lib/facultyBackground";
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useFaculties } from "@/hooks/useFaculties";
 import { useMonthlyLeaderboard } from "@/hooks/useContributorStats";
 import { supabase } from "@/integrations/supabase/client";
@@ -218,7 +218,7 @@ function FacultySelectionContent() {
                       faculty={faculty}
                       styles={styles}
                       index={index}
-                      onClick={() => navigate(`/afit-pdfs/${faculty.slug}`)}
+                      to={`/afit-pdfs/${faculty.slug}`}
                     />
                   );
                 })}
@@ -247,7 +247,7 @@ function FacultySelectionContent() {
                       faculty={{ ...dept, department_count: undefined }}
                       styles={styles}
                       index={index}
-                      onClick={() => navigate(`/afit-pdfs/dept/${dept.slug}`)}
+                      to={`/afit-pdfs/dept/${dept.slug}`}
                     />
                   );
                 })}
@@ -257,8 +257,8 @@ function FacultySelectionContent() {
 
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-            <button
-              onClick={() => navigate("/past-questions")}
+            <Link
+              to="/past-questions"
               className="text-left px-4 py-3.5 rounded-xl bg-gradient-to-r from-violet-500/10 to-fuchsia-500/10 hover:from-violet-500/15 hover:to-fuchsia-500/15 border border-violet-500/20 transition-all duration-200 group flex items-center gap-3"
             >
               <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-purple-500/20">
@@ -269,10 +269,10 @@ function FacultySelectionContent() {
                 <p className="text-xs text-muted-foreground">Browse past exams</p>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
+            </Link>
 
-            <button
-              onClick={() => navigate("/projects")}
+            <Link
+              to="/projects"
               className="text-left px-4 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500/10 to-teal-500/10 hover:from-emerald-500/15 hover:to-teal-500/15 border border-emerald-500/20 transition-all duration-200 group flex items-center gap-3"
             >
               <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/20">
@@ -283,7 +283,7 @@ function FacultySelectionContent() {
                 <p className="text-xs text-muted-foreground">Browse & submit FYPs</p>
               </div>
               <ChevronRight className="w-4 h-4 text-muted-foreground/40 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
+            </Link>
           </div>
         </section>
 
@@ -470,7 +470,7 @@ function NotesList({
   );
 }
 
-function FacultyCard({ faculty, styles, index, onClick }: { faculty: any; styles: any; index: number; onClick: () => void }) {
+function FacultyCard({ faculty, styles, index, to }: { faculty: any; styles: any; index: number; to: string }) {
   const vibrantBg = faculty.color || styles.accentBg;
   const bgImage = getFacultyBackground(faculty);
   const icon = typeof faculty.icon === "string" ? faculty.icon.trim() : "";
@@ -481,8 +481,8 @@ function FacultyCard({ faculty, styles, index, onClick }: { faculty: any; styles
       transition={{ duration: 0.3, delay: index * 0.06 }}
       whileHover={{ scale: 1.02 }}
     >
-      <button
-        onClick={onClick}
+      <Link
+        to={to}
         className="w-full text-left p-5 rounded-2xl transition-all duration-200 group aspect-[4/3] flex flex-col justify-between relative overflow-hidden text-white bg-cover bg-center bg-no-repeat"
         style={{
           backgroundColor: vibrantBg,
@@ -522,7 +522,7 @@ function FacultyCard({ faculty, styles, index, onClick }: { faculty: any; styles
           )}
         </div>
         <ChevronRight className="absolute bottom-4 right-4 w-4 h-4 text-white/70 group-hover:translate-x-0.5 transition-transform" />
-      </button>
+      </Link>
     </motion.div>
   );
 }

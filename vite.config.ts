@@ -1,9 +1,46 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { readFile } from "node:fs/promises";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
+import { homeMetadata, publicPages, siteOrigin } from "./src/lib/publicPageMetadata";
+
+function publicSearchPages(): Plugin {
+  return {
+    name: "public-search-pages",
+    apply: "build",
+    enforce: "post",
+    generateBundle: {
+      order: "post",
+      handler(_options, bundle) {
+        const home = bundle["index.html"];
+        if (home?.type !== "asset" || typeof home.source !== "string") {
+          this.error("Public search pages require the generated index.html.");
+        }
+        for (const [route, { title, description }] of Object.entries(publicPages)) {
+          const source = home.source
+            .replaceAll(homeMetadata.title, title.replaceAll("&", "&amp;"))
+            .replaceAll(homeMetadata.description, description)
+            .replace("</head>", `<link rel="canonical" href="${siteOrigin}${route}" />
+</head>`);
+          this.emitFile({ type: "asset", fileName: `${route.slice(1)}.html`, source });
+        }
+        const urls = ["/", ...Object.keys(publicPages)].map((route) =>
+          `  <url><loc>${siteOrigin}${route}</loc></url>`).join("\n");
+        this.emitFile({
+          type: "asset",
+          fileName: "sitemap.xml",
+          source: `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>
+`,
+        });
+      },
+    },
+  };
+}
 
 function tileMediaProxy(mode: string) {
   const target = loadEnv(mode, process.cwd()).VITE_SUPABASE_URL;
@@ -45,6 +82,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
+    publicSearchPages(),
     mode === "development" && componentTagger(),
     VitePWA({
       registerType: "autoUpdate",

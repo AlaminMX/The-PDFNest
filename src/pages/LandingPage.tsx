@@ -159,11 +159,9 @@ function FacultySkeleton() {
 function FacultyCard({
   faculty,
   index,
-  onClick,
 }: {
   faculty: Faculty;
   index: number;
-  onClick: () => void;
 }) {
   const styles = getDepartmentStyles(faculty.color, index);
   const icon = faculty.icon?.trim();
@@ -176,11 +174,11 @@ function FacultyCard({
     : `rgba(0, 0, 0, ${overlayOpacity})`;
 
   return (
-    <button
-      onClick={onClick}
+    <Link
+      to={`/afit-pdfs/${faculty.slug}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="group relative text-left rounded-xl border transition-all duration-200 p-5 w-full focus:outline-none focus:ring-2 focus:ring-primary/40"
+      className="group block relative text-left rounded-xl border transition-all duration-200 p-5 w-full focus:outline-none focus:ring-2 focus:ring-primary/40"
       style={{
         backgroundColor: backgroundImage
           ? (getTileImageSize(backgroundImage) === "contain" ? styles.bgLight : "transparent")
@@ -223,7 +221,7 @@ function FacultyCard({
         <span className="text-[11px] text-muted-foreground/50">Browse</span>
         <ArrowRight className="w-3 h-3 text-muted-foreground/40 group-hover:translate-x-0.5 transition-transform duration-150" />
       </div>
-    </button>
+    </Link>
   );
 }
 
@@ -234,7 +232,6 @@ function FacultyGrid({
 }: {
   sectionRef: React.RefObject<HTMLElement>;
 }) {
-  const navigate = useNavigate();
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -344,7 +341,6 @@ function FacultyGrid({
                 key={faculty.id}
                 faculty={faculty}
                 index={i}
-                onClick={() => navigate(`/afit-pdfs/${faculty.slug}`)}
               />
             ))}
           </div>
@@ -459,8 +455,10 @@ function Footer() {
               to="/afit-pdfs"
               className="hover:text-foreground transition-colors"
             >
-              Materials
+              Faculties & Departments
             </Link>
+            <Link to="/past-questions" className="hover:text-foreground transition-colors">Past Questions</Link>
+            <Link to="/projects" className="hover:text-foreground transition-colors">Final Year Projects</Link>
             <Link
               to="/auth"
               className="hover:text-foreground transition-colors"
