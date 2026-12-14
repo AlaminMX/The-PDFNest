@@ -1,3 +1,15 @@
+import type { Database } from "@/integrations/supabase/types";
+
+export type ActiveUserWindows = Database["public"]["Functions"]["admin_active_user_windows"]["Returns"][number];
+
+export const activeUserMetrics = [
+  ["daily", "Daily active users (DAU)", "Today since midnight in Lagos."],
+  ["weekly", "Weekly active users (WAU)", "Seven calendar days including today in Lagos."],
+  ["monthly", "Monthly active users (MAU)", "Thirty calendar days including today in Lagos."],
+] as const;
+
+export const activeUserDefinition = "Counts distinct accounts with recorded activity or a session start, including administrators.";
+
 export type Grain = "day" | "week" | "month";
 
 type Distribution = { name: string; users: number };
@@ -6,7 +18,7 @@ export type AnalyticsReport = {
   coverage_start: string | null;
   available_levels: number[];
   users: { registered: number; today: number; week: number; month: number };
-  active_windows: { daily: number; weekly: number; monthly: number };
+  active_windows: ActiveUserWindows | null;
   segments: {
     new_users: number; previous_users: number; active: number; inactive: number;
     highly_engaged: number; returning: number; new_active: number; one_day_active: number;
@@ -60,7 +72,11 @@ export function downloadAnalyticsCsv(filename: string, columns: string[], rows: 
     if (typeof value === "string" && /^[\s\p{Cc}]*[=+@-]/u.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+  downloadReport(filename, new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }));
+}
+
+export function downloadReport(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;

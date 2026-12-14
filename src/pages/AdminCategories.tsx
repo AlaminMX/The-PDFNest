@@ -114,7 +114,7 @@ export default function AdminCategories() {
   }
 
   return (
-    <AdminShell title="Department Categories" subtitle="Group departments for signup">
+    <AdminShell title="Department Categories" subtitle="Manage labels assignable in the admin department editor">
       <div className="container mx-auto px-4 py-6 max-w-4xl">
         <Card className="mb-6">
           <CardContent className="p-6">
@@ -132,7 +132,7 @@ export default function AdminCategories() {
               </Button>
             </div>
             <p className="text-sm text-muted-foreground mt-2">
-              Categories group departments for the signup page. They don't affect the Department page.
+              Categories appear as labels in the admin department list. Student onboarding groups departments by faculty.
             </p>
           </CardContent>
         </Card>

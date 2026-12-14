@@ -1484,6 +1484,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_active_user_windows: {
+        Args: { p_department?: string | null; p_level?: number | null }
+        Returns: {
+          daily: number
+          weekly: number
+          monthly: number
+          report_day: string
+          as_of: string
+        }[]
+      }
       admin_intelligence_analytics: {
         Args: { p_start: string; p_end: string; p_department?: string | null; p_level?: number | null; p_grain?: string }
         Returns: Json

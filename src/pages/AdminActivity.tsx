@@ -11,9 +11,11 @@ import { RecentActivity } from "@/components/RecentActivity";
 import { AdminShell } from "@/components/AdminShell";
 import { LoadingState } from "@/components/LoadingState";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Activity, RefreshCw, TrendingUp } from "lucide-react";
+import { Search, Activity, Download, RefreshCw, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
-import { subDays } from "date-fns";
+import { useAdminActiveUsers } from "@/hooks/useAdminActiveUsers";
+import { activeUserDefinition, activeUserMetrics, lagosToday, shiftDay } from "@/lib/adminIntelligence";
+import { exportAdminActivity } from "@/lib/exportAdminActivity";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -21,12 +23,6 @@ interface RawLog {
   id: string;
   user_id: string;
   created_at: string;
-}
-
-interface RawSession {
-  id: string;
-  user_id: string;
-  login_at: string;
 }
 
 interface ProfileLite {
@@ -52,7 +48,8 @@ export default function AdminActivity() {
   const { isAdmin, loading: adminLoading } = useAdminStatus();
 
   const [logs, setLogs] = useState<RawLog[]>([]);
-  const [sessions, setSessions] = useState<RawSession[]>([]);
+  const activeUsers = useAdminActiveUsers(isAdmin);
+  const [exporting, setExporting] = useState(false);
   const [profiles, setProfiles] = useState<Map<string, ProfileLite>>(new Map());
   const [loading, setLoading] = useState(true);
   const [overviewError, setOverviewError] = useState(false);
@@ -69,25 +66,13 @@ export default function AdminActivity() {
   const fetchData = useCallback(async () => {
     try {
       setOverviewError(false);
-      const since = subDays(new Date(), 30).toISOString();
-
-      const [{ data: rawLogs, error: logsErr }, { data: rawSessions, error: sessErr }] = await Promise.all([
-        supabase
-          .from("user_activity_logs")
-          .select("id, user_id, created_at")
-          .gte("created_at", since)
-          .order("created_at", { ascending: false })
-          .limit(1000),
-        supabase
-          .from("user_sessions")
-          .select("id, user_id, login_at")
-          .gte("login_at", since)
-          .order("login_at", { ascending: false })
-          .limit(1000),
-      ]);
-
-      if (logsErr) throw logsErr;
-      if (sessErr) throw sessErr;
+      const since = `${shiftDay(lagosToday(), -29)}T00:00:00+01:00`;
+      const { data: rawLogs, error } = await supabase.from("user_activity_logs")
+        .select("id, user_id, created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (error) throw error;
 
       const counts = new Map<string, number>();
       for (const log of rawLogs ?? []) counts.set(log.user_id, (counts.get(log.user_id) ?? 0) + 1);
@@ -103,7 +88,6 @@ export default function AdminActivity() {
         setProfiles(new Map());
       }
       setLogs(rawLogs || []);
-      setSessions(rawSessions || []);
     } catch (err: any) {
       console.error("Failed to load activity:", err);
       setOverviewError(true);
@@ -119,30 +103,21 @@ export default function AdminActivity() {
 
   const handleRefresh = () => {
     setRefreshing(true);
-    fetchData();
+    void fetchData();
+    void activeUsers.refetch();
   };
 
-  // ─── Derived stats ──────────────────────────────────────────────────────
-
-  const stats = useMemo(() => {
-    const now = new Date();
-    const dayAgo = subDays(now, 1);
-    const weekAgo = subDays(now, 7);
-    const monthAgo = subDays(now, 30);
-
-    const activeInWindow = (start: Date) => {
-      const ids = new Set<string>();
-      logs.forEach((l) => new Date(l.created_at) >= start && ids.add(l.user_id));
-      sessions.forEach((s) => new Date(s.login_at) >= start && ids.add(s.user_id));
-      return ids.size;
-    };
-
-    return {
-      dau: activeInWindow(dayAgo),
-      wau: activeInWindow(weekAgo),
-      mau: activeInWindow(monthAgo),
-    };
-  }, [logs, sessions]);
+  const handleExport = async () => {
+    if (!activeUsers.data) return;
+    setExporting(true);
+    try {
+      await exportAdminActivity(activeUsers.data);
+    } catch {
+      toast.error("Couldn’t export activity. Try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const topUsers = useMemo(() => {
     const counts = new Map<string, number>();
@@ -222,38 +197,37 @@ export default function AdminActivity() {
             </div>
           )}
         </Card>
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">Overview based on the most recent 1,000 events and 1,000 sessions in the last 30 days.</p>
-          <Button variant="ghost" size="sm" onClick={handleRefresh} disabled={loading || refreshing} aria-label="Refresh activity overview">
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-          </Button>
-        </div>
-
-        {loading && <p role="status" className="text-sm text-muted-foreground">Loading activity overview…</p>}
-        {overviewError && <p role="alert" className="text-sm text-muted-foreground">Couldn’t load the overview. Student lookup is still available.</p>}
-        {!loading && !overviewError && <>
-          {/* Summary stats */}
-          <div className="grid grid-cols-3 gap-3">
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground mb-1">Active today</p>
-              <p className="text-2xl font-bold">{stats.dau}</p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground mb-1">Active (7 days)</p>
-              <p className="text-2xl font-bold">{stats.wau}</p>
-            </Card>
-            <Card className="p-4">
-              <p className="text-xs text-muted-foreground mb-1">Active (30 days)</p>
-              <p className="text-2xl font-bold">{stats.mau}</p>
-            </Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">{activeUserDefinition}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => void handleExport()} disabled={!activeUsers.data || activeUsers.isFetching || exporting}>
+              <Download className="mr-2 h-4 w-4" />{exporting ? "Exporting…" : "Export activity CSV"}
+            </Button>
+            <Button variant="ghost" size="sm" onClick={handleRefresh} disabled={loading || refreshing || activeUsers.isFetching} aria-label="Refresh activity overview">
+              <RefreshCw className={`h-4 w-4 ${refreshing || activeUsers.isFetching ? "animate-spin" : ""}`} />
+            </Button>
           </div>
-
+        </div>
+        {activeUsers.isError && <p role="alert" className="text-sm text-muted-foreground">Couldn’t load active-user counts. Refresh to retry.</p>}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {activeUserMetrics.map(([key, label, detail]) => (
+            <Card key={key} className="p-4">
+              <p className="mb-1 text-sm font-medium">{label}</p>
+              <p className="text-2xl font-bold">{activeUsers.data ? activeUsers.data[key].toLocaleString("en-NG") : "—"}</p>
+              <p className="text-xs text-muted-foreground">{detail}</p>
+            </Card>
+          ))}
+        </div>
+        {loading && <p role="status" className="text-sm text-muted-foreground">Loading most active accounts…</p>}
+        {overviewError && <p role="alert" className="text-sm text-muted-foreground">Couldn’t load most active accounts.</p>}
+        {!loading && !overviewError && <>
           {/* Top active users */}
           <Card className="p-4">
             <div className="flex items-center gap-2 mb-3">
               <TrendingUp className="w-4 h-4 text-primary" />
               <h3 className="font-semibold text-sm">Most active (last 30 days)</h3>
             </div>
+            <p className="mb-2 text-xs text-muted-foreground">Ranked using up to 1,000 recent activity log entries.</p>
             {topUsers.length === 0 ? (
               <p className="text-sm text-muted-foreground">No activity recorded yet.</p>
             ) : (

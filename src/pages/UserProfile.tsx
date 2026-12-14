@@ -10,7 +10,6 @@ import { SmartBottomNav } from "@/components/SmartBottomNav";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { NotificationBell } from "@/components/NotificationBell";
 import { EditProfileModal } from "@/components/EditProfileModal";
-import { AdminBannerDisplay } from "@/components/AdminBannerDisplay";
 import { ProfileSkeleton } from "@/components/ProfileSkeleton";
 import { ContributorStats } from "@/components/ContributorStats";
 import { useDepartments } from "@/hooks/useDepartments";
@@ -251,7 +250,6 @@ export default function UserProfile() {
       </header>
 
       <main className="max-w-xl mx-auto px-4 py-6 space-y-5">
-        <AdminBannerDisplay showOnProfile />
 
         {/* ── Hero card ── */}
         <div className="relative rounded-2xl bg-card border border-border/40 overflow-hidden">
