@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import {
-  Search, Users, FileText, HardDrive, ChevronRight, ArrowUpDown, Filter,
+  Search, Users, FileText, HardDrive, ArrowUpDown, Filter,
   Building2, LayoutDashboard,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -16,24 +16,19 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { useDepartments } from "@/hooks/useDepartments";
+import { readAdminPages } from "@/lib/readAdminPages";
 import { AdminShell } from "@/components/AdminShell";
 
 interface UserData {
   id: string;
   email: string;
-  fullName: string | null;
   displayName: string;
   pdfCount: number;
   totalStorage: number;
   createdAt: string;
   departmentId: string | null;
   departmentName: string | null;
-  level: number | null;
   nickname: string | null;
-  preferredTheme: string | null;
-  usageReason: string | null;
-  dateOfBirth: string | null;
-  phoneNumber: string | null;
 }
 
 type SortField = "name" | "storage" | "pdfCount" | "createdAt" | "department";
@@ -54,15 +49,6 @@ function getDisplayName(email: string, fullName: string | null): string {
   }
   return email.split("@")[0];
 }
-
-function formatDate(dateString: string): string {
-  return new Date(dateString).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
-
 
 function NewDepartmentsLabelControl() {
   const { settings, updateSetting } = useAppSettings();
@@ -147,33 +133,17 @@ export default function AdminDashboard() {
 
   const fetchAllUsers = async () => {
     try {
-      const { data: profilesData, error: profilesError } = await supabase
-        .from("profiles")
-        .select(`
-          id,
-          email,
-          full_name,
-          nickname,
-          preferred_theme,
-          usage_reason,
-          date_of_birth,
-          phone_number,
-          created_at,
-          department_id,
-          level,
-          departments (
-            name
-          )
-        `)
-        .order("created_at", { ascending: false });
-
-      if (profilesError) throw profilesError;
-
-      const { data: pdfData, error: pdfError } = await supabase
-        .from("pdf_files")
-        .select("id, user_id, file_size");
-
-      if (pdfError) throw pdfError;
+      const [profilesData, pdfData] = await Promise.all([
+        readAdminPages((from, to) => supabase.from("profiles")
+          .select("id, email, full_name, nickname, created_at, department_id, departments(name)")
+          .order("created_at", { ascending: false })
+          .order("id")
+          .range(from, to)),
+        readAdminPages((from, to) => supabase.from("pdf_files")
+          .select("user_id, file_size")
+          .order("id")
+          .range(from, to)),
+      ]);
 
       const pdfsByUser = new Map<string, { count: number; storage: number }>();
       let totalPdfCount = 0;
@@ -201,19 +171,13 @@ export default function AdminDashboard() {
         return {
           id: profile.id,
           email: profile.email || "Unknown",
-          fullName: profile.full_name,
           displayName: getDisplayName(profile.email || "Unknown", profile.full_name),
           pdfCount: pdfStats.count,
           totalStorage: pdfStats.storage,
           createdAt: profile.created_at,
           departmentId: profile.department_id,
-          departmentName: (profile as any).departments?.name || null,
-          level: profile.level ?? null,
+          departmentName: profile.departments?.name ?? null,
           nickname: profile.nickname || null,
-          preferredTheme: profile.preferred_theme || null,
-          usageReason: profile.usage_reason || null,
-          dateOfBirth: (profile as any).date_of_birth || null,
-          phoneNumber: profile.phone_number || null,
         };
       });
 
@@ -232,10 +196,12 @@ export default function AdminDashboard() {
   };
 
   const filteredAndSortedUsers = useMemo(() => {
+    const term = searchQuery.trim().toLowerCase();
     let filtered = users.filter(
       (user) =>
-        user.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        user.email.toLowerCase().includes(searchQuery.toLowerCase())
+        user.displayName.toLowerCase().includes(term) ||
+        user.email.toLowerCase().includes(term) ||
+        user.nickname?.toLowerCase().includes(term)
     );
 
     if (departmentFilter !== "all") {
@@ -355,7 +321,7 @@ export default function AdminDashboard() {
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search users by name or email..."
+                  placeholder="Search name, nickname, or email…"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-10"
@@ -463,89 +429,48 @@ export default function AdminDashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-12">#</TableHead>
-                  <TableHead>Username</TableHead>
+                  <TableHead className="px-2 sm:px-4">User<span className="md:hidden"> and email</span></TableHead>
                   <TableHead className="hidden md:table-cell">Email</TableHead>
-                  <TableHead className="hidden md:table-cell">Department</TableHead>
-                  <TableHead className="hidden md:table-cell">Level</TableHead>
-                  <TableHead className="hidden xl:table-cell">DOB</TableHead>
-                  <TableHead className="hidden xl:table-cell">Phone</TableHead>
-                  <TableHead className="hidden xl:table-cell">Why PDFNest</TableHead>
-                  <TableHead className="hidden xl:table-cell">Joined</TableHead>
-                  <TableHead className="text-center">PDFs</TableHead>
-                  <TableHead className="text-right">Total Size</TableHead>
-                  <TableHead className="w-12"></TableHead>
+                  <TableHead className="px-2 text-center sm:px-4">PDFs</TableHead>
+                  <TableHead className="px-2 text-right sm:px-4">Total size</TableHead>
                 </TableRow>
               </TableHeader>
 
               <TableBody>
                 {filteredAndSortedUsers.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
                       No users found
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredAndSortedUsers.map((user, index) => (
+                  filteredAndSortedUsers.map((user) => (
                     <TableRow
                       key={user.id}
                       className="cursor-pointer hover:bg-muted/50 transition-colors"
                       onClick={() => navigate(`/admin/user/${user.id}`)}
                     >
-                      <TableCell className="font-medium text-muted-foreground">
-                        {index + 1}
+                      <TableCell className="min-w-0 px-2 sm:px-4">
+                        <Link
+                          to={`/admin/user/${user.id}`}
+                          className="font-medium [overflow-wrap:anywhere] hover:underline"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          {user.displayName}
+                        </Link>
+                        {user.nickname && (
+                          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">Nickname: {user.nickname}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere] md:hidden">{user.email}</p>
                       </TableCell>
-
-                      <TableCell className="font-medium">
-                        {user.displayName}
-                      </TableCell>
-
-                      <TableCell className="hidden md:table-cell text-muted-foreground">
+                      <TableCell className="hidden text-muted-foreground [overflow-wrap:anywhere] md:table-cell">
                         {user.email}
                       </TableCell>
-
-                      <TableCell className="hidden md:table-cell">
-                        {user.departmentName ? (
-                          <Badge variant="outline" className="font-normal">
-                            {user.departmentName}
-                          </Badge>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">Not set</span>
-                        )}
+                      <TableCell className="px-2 text-center sm:px-4">
+                        <Badge variant={user.pdfCount > 0 ? "default" : "secondary"}>{user.pdfCount}</Badge>
                       </TableCell>
-
-                      <TableCell className="hidden md:table-cell text-muted-foreground">
-                        {user.level ? `${user.level} Level` : "—"}
-                      </TableCell>
-
-                      <TableCell className="hidden xl:table-cell text-muted-foreground">
-                        {user.dateOfBirth ? formatDate(user.dateOfBirth) : "—"}
-                      </TableCell>
-
-                      <TableCell className="hidden xl:table-cell text-muted-foreground">
-                        {user.phoneNumber || "—"}
-                      </TableCell>
-
-                      <TableCell className="hidden xl:table-cell text-muted-foreground max-w-[150px] truncate">
-                        {user.usageReason || "—"}
-                      </TableCell>
-
-                      <TableCell className="hidden xl:table-cell text-muted-foreground">
-                        {formatDate(user.createdAt)}
-                      </TableCell>
-
-                      <TableCell className="text-center">
-                        <Badge variant={user.pdfCount > 0 ? "default" : "secondary"}>
-                          {user.pdfCount}
-                        </Badge>
-                      </TableCell>
-
-                      <TableCell className="text-right">
+                      <TableCell className="whitespace-nowrap px-2 text-right sm:px-4">
                         {formatBytes(user.totalStorage)}
-                      </TableCell>
-
-                      <TableCell>
-                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       </TableCell>
                     </TableRow>
                   ))
