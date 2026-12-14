@@ -13,6 +13,7 @@
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
+import { isAppChunkError, recoverAppChunk } from "@/lib/recoverAppChunk";
 import { PublicPageMetadata } from "@/components/PublicPageMetadata";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -88,32 +89,42 @@ const queryClient = new QueryClient({
   },
 });
 
-interface ErrorBoundaryState { hasError: boolean; error: Error | null }
+interface ErrorBoundaryState { hasError: boolean; error: Error | null; checkingForUpdate: boolean }
 class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
   constructor(props: { children: ReactNode }) {
     super(props);
-    this.state = { hasError: false, error: null };
+    this.state = { hasError: false, error: null, checkingForUpdate: false };
   }
   static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
+    return { hasError: true, error, checkingForUpdate: isAppChunkError(error) };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("App crashed:", error, info.componentStack);
+    if (isAppChunkError(error)) {
+      void recoverAppChunk().then((reloading) => {
+        if (!reloading) this.setState({ checkingForUpdate: false });
+      });
+    }
   }
   render() {
     if (this.state.hasError) {
+      const chunkError = isAppChunkError(this.state.error);
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-6">
           <div className="text-center space-y-4 max-w-md">
-            <h1 className="text-xl font-bold text-foreground">Something went wrong</h1>
+            <h1 className="text-xl font-bold text-foreground">{chunkError ? "Couldn’t load this page" : "Something went wrong"}</h1>
             <p className="text-sm text-muted-foreground">
-              {this.state.error?.message || "An unexpected error occurred."}
+              {this.state.checkingForUpdate
+                ? "Checking for an update…"
+                : chunkError
+                  ? "Check your connection and reload this page."
+                  : "An unexpected error occurred."}
             </p>
             <button
-              onClick={() => { this.setState({ hasError: false, error: null }); window.location.href = "/"; }}
+              onClick={() => window.location.reload()}
               className="px-4 py-2 rounded bg-primary text-primary-foreground text-sm"
             >
-              Reload App
+              Reload page
             </button>
           </div>
         </div>
