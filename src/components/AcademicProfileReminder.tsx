@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 export function AcademicProfileReminder({ userId, profile }: { userId: string; profile: AcademicProfile }) {
   const [open, setOpen] = useState(false);
-  const [student, setStudent] = useState(profile.is_student === true ? "yes" : "");
+  const [student, setStudent] = useState(profile.is_student === true || profile.department_id ? "yes" : "");
   const [departmentId, setDepartmentId] = useState("");
   const [level, setLevel] = useState("");
   const [saving, setSaving] = useState(false);
@@ -16,7 +16,7 @@ export function AcademicProfileReminder({ userId, profile }: { userId: string; p
   const queryClient = useQueryClient();
   const missingDepartment = !profile.department_id;
   const missingLevel = profile.level == null;
-  const askStatus = profile.is_student == null;
+  const askStatus = profile.is_student == null && missingDepartment;
   const departments = useQuery({
     queryKey: ["academic-reminder-departments"],
     enabled: open && student === "yes" && missingDepartment,
@@ -32,7 +32,7 @@ export function AcademicProfileReminder({ userId, profile }: { userId: string; p
   const requiresLevel = student === "yes" && missingLevel;
   const canSave = student !== "" && (!requiresDepartment || !!department) && (!requiresLevel || !!level);
 
-  if (profile.is_student === false || (!askStatus && !missingDepartment && !missingLevel)) return null;
+  if ((profile.is_student === false && missingDepartment) || (!askStatus && !missingDepartment && !missingLevel)) return null;
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

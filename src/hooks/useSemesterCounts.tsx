@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 interface SemesterCountItem {
   courses: number;
@@ -17,10 +18,12 @@ const EMPTY_COUNTS: SemesterCounts = {
 export function useSemesterCounts(departmentId?: string, level?: number) {
   const [counts, setCounts] = useState<SemesterCounts>(EMPTY_COUNTS);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!departmentId) {
       setCounts(EMPTY_COUNTS);
+      setFailed(false);
       setLoading(false);
       return;
     }
@@ -29,35 +32,16 @@ export function useSemesterCounts(departmentId?: string, level?: number) {
 
     const fetchSemesterCounts = async () => {
       setLoading(true);
+      setFailed(false);
 
       try {
-        const params = new URLSearchParams({
-          department_id: `eq.${departmentId}`,
-          select: "semester,note_count",
-        });
+        let query = supabase.from("courses_with_note_counts").select("semester,note_count")
+          .eq("department_id", departmentId);
+        if (typeof level === "number" && !Number.isNaN(level)) query = query.eq("level", level);
 
-        if (typeof level === "number" && !Number.isNaN(level)) {
-          params.set("level", `eq.${level}`);
-        }
-
-        const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/courses_with_note_counts?${params.toString()}`;
-
-        const res = await window.fetch(url, {
-          method: "GET",
-          headers: {
-            apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
-            Accept: "application/json",
-          },
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          throw new Error(`Failed to fetch semester counts (${res.status})`);
-        }
-
-        const data: Array<{ semester?: string | null; note_count?: number | null }> =
-          await res.json();
+        const { data, error } = await query.abortSignal(controller.signal);
+        if (error) throw new Error(error.message);
+        if (controller.signal.aborted) return;
 
         const nextCounts: SemesterCounts = {
           first: { courses: 0, notes: 0 },
@@ -78,6 +62,7 @@ export function useSemesterCounts(departmentId?: string, level?: number) {
 
         console.error("Error fetching semester counts:", err);
         setCounts(EMPTY_COUNTS);
+        setFailed(true);
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -90,5 +75,5 @@ export function useSemesterCounts(departmentId?: string, level?: number) {
     return () => controller.abort();
   }, [departmentId, level]);
 
-  return { counts, loading };
+  return { counts, loading, failed };
 }

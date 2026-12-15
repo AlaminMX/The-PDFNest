@@ -18,7 +18,7 @@ function SemesterSelectionContent() {
   const { facultySlug, deptSlug, level } = useParams<{ facultySlug?: string; deptSlug: string; level: string }>();
   const levelNum = parseInt(level || '100', 10);
   const { data: currentDept, isLoading: deptLoading } = useDepartmentBySlug(deptSlug);
-  const { counts, loading: countsLoading } = useSemesterCounts(currentDept?.id, levelNum);
+  const { counts, loading: countsLoading, failed: countsFailed } = useSemesterCounts(currentDept?.id, levelNum);
 
   if (!deptLoading && !currentDept) {
     return (
@@ -107,6 +107,8 @@ function SemesterSelectionContent() {
                       <p className="text-xs text-muted-foreground">
                         {countsLoading ? (
                           <span className="inline-block w-24 h-3 bg-muted/50 rounded animate-pulse" />
+                        ) : countsFailed ? (
+                          "Counts unavailable"
                         ) : (
                           <>
                             {courseCount} {courseCount === 1 ? "course" : "courses"} · {noteCount}{" "}

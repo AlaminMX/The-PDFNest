@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface CourseWithNoteCount {
   id: string;
@@ -22,14 +23,13 @@ async function fetchCourses(
   level: number,
   semester?: string
 ): Promise<CourseWithNoteCount[]> {
-  let url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/courses_with_note_counts?department_id=eq.${departmentId}&level=eq.${level}&order=code`;
-  if (semester) url += `&semester=eq.${semester}`;
+  let query = supabase.from("courses_with_note_counts").select("*")
+    .eq("department_id", departmentId).eq("level", level).order("code");
+  if (semester) query = query.eq("semester", semester);
 
-  const res = await fetch(url, {
-    headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-  });
-  if (!res.ok) throw new Error("Failed to fetch courses");
-  return res.json();
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return data as CourseWithNoteCount[];
 }
 
 export function useCourses(departmentId?: string, level: number = 100, semester?: string) {

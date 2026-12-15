@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useAcademicProfile } from "@/hooks/useAcademicProfile";
 import type { TablesUpdate } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -58,6 +60,14 @@ export function EditProfileModal({
   );
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [studentStatus, setStudentStatus] = useState("");
+  const queryClient = useQueryClient();
+  const academic = useAcademicProfile(open ? userId : undefined);
+  const savedDepartmentId = academic.data ? (academic.data.department_id ?? "") : (currentDepartmentId ?? "");
+  const selectedDepartmentId = departmentId || "";
+  const effectiveDepartmentId = departmentLocked ? savedDepartmentId : selectedDepartmentId;
+  const isStudent = academic.isStudent;
+  const hasStudentStatus = academic.data?.is_student != null || !!academic.data?.department_id;
   const [removingAvatar, setRemovingAvatar] = useState(false);
   const { departments, loading: loadingDepts } = useDepartments({ visibleOnly: true });
 
@@ -65,12 +75,16 @@ export function EditProfileModal({
     if (open) {
       setDisplayName(currentDisplayName);
       setAvatarUrl(currentAvatarUrl);
-      setDepartmentId(currentDepartmentId || "");
+      setDepartmentId(savedDepartmentId);
       setPhoneNumber(currentPhoneNumber || "");
       setFullName(currentFullName || "");
       setDateOfBirth(currentDateOfBirth ? new Date(currentDateOfBirth) : undefined);
     }
-  }, [open, currentDisplayName, currentAvatarUrl, currentDepartmentId, currentPhoneNumber, currentFullName, currentDateOfBirth]);
+  }, [open, currentDisplayName, currentAvatarUrl, savedDepartmentId, currentPhoneNumber, currentFullName, currentDateOfBirth]);
+
+  useEffect(() => {
+    if (open) setStudentStatus(hasStudentStatus ? (isStudent ? "student" : "non-student") : "");
+  }, [open, hasStudentStatus, isStudent]);
 
   const handleRemoveAvatar = async () => {
     setRemovingAvatar(true);
@@ -106,17 +120,23 @@ export function EditProfileModal({
         date_of_birth: dateOfBirth ? format(dateOfBirth, "yyyy-MM-dd") : null,
       };
 
-      if (!departmentLocked && departmentId !== (currentDepartmentId || "")) {
+      if (!departmentLocked && departmentId !== savedDepartmentId) {
         updateData.department_id = departmentId || null;
+        updateData.faculty_id = departments.find((department) => department.id === departmentId)?.faculty_id ?? null;
       }
+      if (effectiveDepartmentId) updateData.is_student = true;
+      else if (studentStatus) updateData.is_student = studentStatus === "student";
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .update(updateData)
-        .eq("id", userId);
+        .eq("id", userId)
+        .select("is_student, department_id, level")
+        .single();
 
       if (error) throw error;
 
+      queryClient.setQueryData(["academic-profile", userId], data);
       if ("department_id" in updateData) localStorage.removeItem("pdfnest_dept_status");
       toast.success("Profile updated successfully");
       onUpdateComplete();
@@ -246,6 +266,27 @@ export function EditProfileModal({
             <p className="text-xs text-muted-foreground">
               {departmentLocked ? "Your department is assigned by an administrator." : "Only select if you are a student of AFIT"}
             </p>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="profile-student-status">AFIT student status</Label>
+            <Select
+              value={effectiveDepartmentId ? "student" : studentStatus}
+              onValueChange={setStudentStatus}
+              disabled={!!effectiveDepartmentId || !academic.data}
+            >
+              <SelectTrigger id="profile-student-status">
+                <SelectValue placeholder="Select student status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="student">AFIT student</SelectItem>
+                <SelectItem value="non-student">Not an AFIT student</SelectItem>
+              </SelectContent>
+            </Select>
+            {effectiveDepartmentId && (
+              <p className="text-xs text-muted-foreground">
+                A department assignment gives you student status.{!departmentLocked && " Select No department to change it."}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex justify-end gap-2">

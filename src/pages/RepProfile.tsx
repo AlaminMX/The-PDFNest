@@ -218,6 +218,7 @@ export default function RepProfile() {
         userId={userId!}
         currentDisplayName={profile?.displayName || ""}
         currentAvatarUrl={profile?.avatarUrl}
+        departmentLocked
         onUpdateComplete={fetchRepProfile}
       />
 

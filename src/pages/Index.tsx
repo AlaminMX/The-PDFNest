@@ -118,7 +118,7 @@ function AppSidebar({
   onAddCategory,
   onDeleteCategory,
   isAdmin,
-  isStudent,
+  hasCatalogAccess,
   isRep,
   repUserId,
   onSignOut,
@@ -144,7 +144,7 @@ function AppSidebar({
 
 
 
-}: {categories: any[];selectedCategory: string;onSelectCategory: (id: string) => void;files: any[];newCategoryName: string;onNewCategoryNameChange: (name: string) => void;onAddCategory: () => void;onDeleteCategory: (id: string) => void;isAdmin: boolean;isStudent: boolean;isRep: boolean;repUserId: string | undefined;onSignOut: () => void;onOpenTutorial: () => void;storageUsed: number;recentFiles: RecentFile[];onOpenRecentFile: (fileId: string) => void;}) {
+}: {categories: any[];selectedCategory: string;onSelectCategory: (id: string) => void;files: any[];newCategoryName: string;onNewCategoryNameChange: (name: string) => void;onAddCategory: () => void;onDeleteCategory: (id: string) => void;isAdmin: boolean;hasCatalogAccess: boolean;isRep: boolean;repUserId: string | undefined;onSignOut: () => void;onOpenTutorial: () => void;storageUsed: number;recentFiles: RecentFile[];onOpenRecentFile: (fileId: string) => void;}) {
   const { open, isMobile, setOpenMobile } = useSidebar();
   const institution = useInstitution();
 
@@ -189,7 +189,7 @@ function AppSidebar({
       
       <SidebarContent className="px-2 gap-1 overflow-y-auto">
 {/* ── AFIT PDFs — primary feature, top of nav ── */}
-{isStudent && <SidebarGroup className="py-2">
+{hasCatalogAccess && <SidebarGroup className="py-2">
   <SidebarGroupContent className="pl-1">
     <SidebarMenu>
       <SidebarMenuItem>
@@ -951,7 +951,7 @@ export default function Index() {
           onAddCategory={handleAddCategory}
           onDeleteCategory={handleDeleteCategory}
           isAdmin={isAdmin}
-          isStudent={academic.data?.is_student === true}
+          hasCatalogAccess={academic.hasCatalogAccess}
           isRep={isRep}
           repUserId={user?.id}
           onSignOut={signOut}
@@ -962,7 +962,7 @@ export default function Index() {
         
         
         <main className="flex-1 flex flex-col w-full min-w-0">
-          {user && academic.data && <AcademicProfileReminder key={user.id} userId={user.id} profile={academic.data} />}
+          {user && academic.data && !academic.isStaff && <AcademicProfileReminder key={user.id} userId={user.id} profile={academic.data} />}
           {(!isOnline || isUsingOfflineFiles) &&
           <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 flex items-center gap-2">
               <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />

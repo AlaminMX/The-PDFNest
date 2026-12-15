@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAcademicProfile } from "@/hooks/useAcademicProfile";
 import { useRepStatus } from "@/hooks/useRepStatus";
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -157,7 +157,7 @@ export default function UserProfile() {
     enabled: !authLoading && !!user,
     staleTime: 60_000,
     gcTime: 5 * 60_000,
-    placeholderData: cachedProfile,
+    placeholderData: cachedProfile?.id === user?.id ? cachedProfile : null,
   });
 
   const profile = profileData || (cachedProfile?.id === user?.id ? cachedProfile : null);
@@ -289,6 +289,11 @@ export default function UserProfile() {
                 <p className="text-sm text-muted-foreground">{profile.email}</p>
               )}
               <div className="flex flex-wrap gap-2 pt-1">
+                {academic.data && (
+                  <Badge variant="outline">
+                    {academic.isStudent ? "AFIT student" : academic.data.is_student === false ? "Not an AFIT student" : "Student status not set"}
+                  </Badge>
+                )}
                 {profile.department_name && (
                   <Badge variant="secondary" className="gap-1 text-xs">
                     <Building2 className="w-3 h-3" />
@@ -302,6 +307,11 @@ export default function UserProfile() {
                   </Badge>
                 )}
               </div>
+              {academic.hasCatalogAccess && (
+                <Button asChild variant="outline" size="sm" className="mt-2">
+                  <Link to="/afit-pdfs">AFIT PDFs</Link>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -314,7 +324,7 @@ export default function UserProfile() {
         </div>
 
         {/* ── Department prompt ── */}
-        {academic.data?.is_student === true && !profile.department_id && !checkingRep && !isRep && (
+        {academic.isStudent && !profile.department_id && !checkingRep && !isRep && (
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-primary shrink-0" />

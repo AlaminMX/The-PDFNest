@@ -8,17 +8,17 @@ import { Button } from "@/components/ui/button";
 function StudentCatalog() {
   const { user } = useAuth();
   const profile = useAcademicProfile(user?.id);
-  if (profile.isError) {
+  if (profile.hasCatalogAccess) return <Outlet />;
+  if (profile.isError || profile.roles.isError) {
     return (
       <div className="grid min-h-screen place-content-center gap-3 p-6 text-center">
         <p role="alert">Couldn’t check your student status.</p>
-        <Button onClick={() => void profile.refetch()}>Try again</Button>
+        <Button onClick={() => { void profile.refetch(); void profile.roles.refetch(); }}>Try again</Button>
       </div>
     );
   }
-  if (!profile.data) return <LoadingState message="Checking student access…" />;
-  if (profile.data.is_student !== true) return <Navigate to="/dashboard" replace />;
-  return <Outlet />;
+  if (!profile.data || !profile.roles.data) return <LoadingState message="Checking AFIT access…" />;
+  return <Navigate to="/dashboard" replace />;
 }
 
 export function StudentCatalogRoute() {

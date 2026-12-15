@@ -27,15 +27,9 @@ export function useLectureNotes(courseId?: string) {
       setLoading(true);
       setError(null);
 
-      // Direct REST fetch — works for all users including guests
-      const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/lecture_notes?course_id=eq.${courseId}&order=created_at.desc`;
-      const res = await fetch(url, {
-        headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
-      });
-      const notesData = res.ok ? await res.json() : [];
-      const fetchError = res.ok ? null : new Error("Failed to fetch notes");
-
-      if (fetchError) throw fetchError;
+      const { data: notesData, error: fetchError } = await supabase.from("lecture_notes")
+        .select("*").eq("course_id", courseId).order("created_at", { ascending: false });
+      if (fetchError) throw new Error(fetchError.message);
 
       // Get unique uploader IDs
       const uploaderIds = [...new Set((notesData || []).map((note: any) => note.uploaded_by))] as string[];
