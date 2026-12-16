@@ -1,3 +1,4 @@
+import { GlobalSearch } from "@/components/GlobalSearch";
 import { useAcademicProfile } from "@/hooks/useAcademicProfile";
 import { AcademicProfileReminder } from "@/components/AcademicProfileReminder";
 import { useState, useEffect } from "react";
@@ -20,7 +21,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { toast } from "sonner";
 import { InstallPWA } from "@/components/InstallPWA";
 import { Link } from "react-router-dom";
-import { Shield, MoreVertical, Plus, Trash2, LogOut, HelpCircle, Folder, LayoutGrid, LayoutList, FileText, Download, Edit2, Check, Star, X, GraduationCap, Upload, Users, WifiOff, CloudDownload, CheckCircle, Tag, ChevronDown, Bell } from "lucide-react";
+import { Shield, MoreVertical, Plus, Trash2, LogOut, HelpCircle, Folder, LayoutGrid, LayoutList, FileText, Download, Edit2, Check, Star, X, GraduationCap, Upload, Users, WifiOff, CloudDownload, CheckCircle, Tag, ChevronDown, Bell, Search } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -576,6 +577,7 @@ export default function Index() {
   const [bulkAction, setBulkAction] = useState<"delete" | "move" | null>(null);
   const [bulkMoveCategory, setBulkMoveCategory] = useState<string>("");
   const [showTutorial, setShowTutorial] = useState(!localStorage.getItem("tutorial-completed"));
+  const [showCatalogSearch, setShowCatalogSearch] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "grid">(
     () => localStorage.getItem("pdfnest-view-mode") as "list" | "grid" || "grid"
   );
@@ -1031,6 +1033,18 @@ export default function Index() {
                 <p className="text-muted-foreground text-base md:text-lg max-w-xl mx-auto leading-relaxed">
                   Upload, categorize, and manage your documents — all in one calm, private workspace.
                 </p>
+                {academic.isStudent && (
+                  <button
+                    type="button"
+                    aria-label="Search AFIT materials"
+                    aria-haspopup="dialog"
+                    onClick={() => setShowCatalogSearch(true)}
+                    className="mx-auto mt-5 flex min-h-11 w-full max-w-sm items-center gap-3 rounded-lg border bg-background/80 px-3 text-left text-sm text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span>Search AFIT materials</span>
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1590,6 +1604,8 @@ export default function Index() {
         fileSize={previewPdf?.fileSize}
         fileId={previewPdf?.fileId} />
       
+
+      {academic.isStudent && !showTutorial && <GlobalSearch open={showCatalogSearch} onOpenChange={setShowCatalogSearch} />}
 
       <NavigationTutorial
         open={showTutorial}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthenticatedStorageSource } from "@/lib/privateStoragePreview";
 
@@ -17,33 +17,18 @@ export interface PastQuestion {
 }
 
 export function usePastQuestions(pqCourseId?: string) {
-  const [questions, setQuestions] = useState<PastQuestion[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!pqCourseId) { setQuestions([]); setLoading(false); return; }
-
-    const fetch = async () => {
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from("past_questions" as any)
-          .select("*")
-          .eq("pq_course_id", pqCourseId)
-          .order("created_at", { ascending: false });
-
-        if (error) throw error;
-        setQuestions((data || []) as unknown as PastQuestion[]);
-      } catch (err) {
-        console.error("usePastQuestions error:", err);
-        setQuestions([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetch();
-  }, [pqCourseId]);
+  const query = useQuery({
+    queryKey: ["past-question-files", pqCourseId],
+    enabled: !!pqCourseId,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from("past_questions")
+        .select("*").eq("pq_course_id", pqCourseId!)
+        .order("created_at", { ascending: false }).abortSignal(signal);
+      if (error) throw error;
+      return data as PastQuestion[];
+    },
+  });
 
   const incrementViews = async (questionId: string) => {
     try {
@@ -67,5 +52,12 @@ export function usePastQuestions(pqCourseId?: string) {
     } catch { return null; }
   };
 
-  return { questions, loading, incrementViews, getAuthenticatedFileSource, refresh: () => {} };
+  return {
+    questions: query.data ?? [],
+    loading: query.isLoading,
+    error: query.isError,
+    refresh: query.refetch,
+    incrementViews,
+    getAuthenticatedFileSource,
+  };
 }

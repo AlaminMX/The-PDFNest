@@ -23,7 +23,7 @@ export default function PQFiles() {
   const levelNum = parseInt(level || "100", 10);
   const { courses, loading: coursesLoading } = usePQCourses(levelNum, semester);
   const currentCourse = courses.find(c => c.code === courseCode);
-  const { questions, loading: filesLoading, incrementViews, getAuthenticatedFileSource } = usePastQuestions(currentCourse?.id);
+  const { questions, loading: filesLoading, error: filesError, refresh, incrementViews, getAuthenticatedFileSource } = usePastQuestions(currentCourse?.id);
   const { downloadFile } = useDownloadManager();
   const { user } = useAuth();
 
@@ -119,13 +119,20 @@ export default function PQFiles() {
       </header>
 
       <main className="container mx-auto px-4 py-5">
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mb-5">
-          <p className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{questions.length}</span> past {questions.length === 1 ? "question" : "questions"}
-          </p>
-        </motion.div>
+        {!filesError && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mb-5">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">{questions.length}</span> past {questions.length === 1 ? "question" : "questions"}
+            </p>
+          </motion.div>
+        )}
 
-        {questions.length === 0 ? (
+        {filesError ? (
+          <div role="alert" className="space-y-3 rounded-xl border p-4">
+            <p className="text-sm">Couldn’t load past questions.</p>
+            <Button variant="outline" onClick={() => void refresh()}>Try again</Button>
+          </div>
+        ) : questions.length === 0 ? (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-center py-12">
             <div className="w-12 h-12 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-3"><FileText className="w-5 h-5 text-muted-foreground" /></div>
             <p className="text-sm text-muted-foreground">No past questions yet</p>
